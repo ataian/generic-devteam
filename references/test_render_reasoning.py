@@ -130,7 +130,8 @@ class ReasoningContractTests(unittest.TestCase):
         coder = render_role(self.template("coder"), self.values("coder"), "coder")
         reviewer = render_role(self.template("reviewer"), self.values("reviewer"), "reviewer")
         delegate = coder.split("## Delegate\n", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("including the project agent-guide path when Codex needs the development environment", delegate)
+        self.assertIn("If a development environment is installed, pass the project agent-guide path to Codex", delegate)
+        self.assertIn("Use only its documented launcher verbs for those steps, including demo builds; bind Codex to them.", delegate)
         helpers = reviewer.split("## Proportional investigation", 1)[1].split("## Independent review", 1)[0]
         self.assertIn("Require read-only product-source investigation", helpers)
         self.assertIn("Helpers may operate assigned test runtimes within your development authority; coordinate their runtime changes.", helpers)
@@ -351,7 +352,7 @@ class ReasoningContractTests(unittest.TestCase):
         self.assertNotIn("demo-handover", rendered)
         self.assertNotIn("DEMO_PASSWORD", rendered)
         fixture = render_role(self.template("coder"), self.values("coder"), "coder")
-        self.assertEqual(len(fixture.encode()), 9305)
+        self.assertEqual(len(fixture.encode()), 9514)
         self.assertEqual(len(fixture.splitlines()), 70)
 
     def test_voltagent_specialists_keep_original_settings_outside_parent_matrix(self):

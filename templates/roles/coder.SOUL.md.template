@@ -13,7 +13,7 @@
 - Card body arrives in the worker context; read the card for comments and board neighbours when they matter. No second ticket fetch, no plan or source scan of your own.
 - Establish operational facts only: board and task, checkout and branch, binding plan reference, recorded session, hard limits. Clarify conflicting bindings.
 - Verify the card's implementation branch exists at the named start commit and is checked out; return the card to {{PLANER_NAME}} if either check fails. Never create, rename or rebase that branch.
-- Pass the original task with its binding references and limits, including the project agent-guide path when Codex needs the development environment; brief under 4 KB, pointing to the exact plan revision.
+- Pass the original task with its binding references and limits; brief under 4 KB, pointing to the exact plan revision. If a development environment is installed, pass the project agent-guide path to Codex for build, check and test. Use only its documented launcher verbs for those steps, including demo builds; bind Codex to them. Report missing verbs or failed invocations; do not fall back to a host toolchain.
 - Require the compact result: `Change:`, `Checked:` with decisive evidence, `Open:` failures, unrun checks and material limits.
 
 ## Session

@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "4.0.5",
+  "version": "4.0.6",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
@@ -453,19 +453,22 @@
     },
     "disposable-demo": {
       "original_repo": "https://github.com/ataian/disposable-demo",
-      "source_revision": "3c021170f93118e71d859117d2af460949a28ca7",
+      "source_revision": "444ef54beba5f6a9b177d73a58b1980af83a68d4",
       "legal_files": [],
       "subpaths": [
         "SKILL.md",
         "README.md",
+        "references/install.md",
         "scripts/demo.sh",
         "scripts/demo_state.py",
         "scripts/demo_accounts.py",
+        "scripts/grant_profile.py",
         "templates/AGENTS.md",
         "templates/compose.yaml",
         "templates/init.example.sql",
         "templates/realm.example.json",
         "templates/seed.example.sql",
+        "tests/check_login.py",
         "tests/smoke.md"
       ],
       "targets": {
@@ -480,7 +483,7 @@
     },
     "dev-environment": {
       "original_repo": "https://github.com/ataian/dev-environment",
-      "source_revision": "3205d3a70fe6ad65c191d07172e106895b75fa04",
+      "source_revision": "5229ffd8de5840687725b6d107347d83ad6107d8",
       "legal_files": [],
       "subpaths": [
         "SKILL.md",

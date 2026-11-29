@@ -9,25 +9,30 @@ MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 PINS = {
     "disposable-demo": {
         "repo": "https://github.com/ataian/disposable-demo",
-        "revision": "3c021170f93118e71d859117d2af460949a28ca7",
+        "revision": "444ef54beba5f6a9b177d73a58b1980af83a68d4",
+        "version": "0.2.2",
         "subpaths": [
             "SKILL.md",
             "README.md",
+            "references/install.md",
             "scripts/demo.sh",
             "scripts/demo_state.py",
             "scripts/demo_accounts.py",
+            "scripts/grant_profile.py",
             "templates/AGENTS.md",
             "templates/compose.yaml",
             "templates/init.example.sql",
             "templates/realm.example.json",
             "templates/seed.example.sql",
+            "tests/check_login.py",
             "tests/smoke.md",
         ],
-        "references": ("SKILL.md", "README.md", "tests/smoke.md"),
+        "references": ("SKILL.md", "README.md", "references/install.md", "tests/smoke.md"),
     },
     "dev-environment": {
         "repo": "https://github.com/ataian/dev-environment",
-        "revision": "3205d3a70fe6ad65c191d07172e106895b75fa04",
+        "revision": "5229ffd8de5840687725b6d107347d83ad6107d8",
+        "version": "0.1.1",
         "subpaths": [
             "SKILL.md",
             "references/install.md",
@@ -95,7 +100,7 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
                 for clause in (
                     pin["repo"],
                     pin["revision"],
-                    "never a branch tip, working copy or republished copy",
+                    "never a branch tip, working copy",
                     "<ROLE_HOME>/skills/",
                     "pinned Git objects",
                     "100755",
@@ -193,7 +198,7 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
                 self.assertIn(pin["repo"], sources)
                 self.assertIn(pin["revision"], notice)
                 self.assertIn(pin["repo"], notice)
-                self.assertIn(f"`{name}` skill 0.1.0", notice)
+                self.assertIn(f"`{name}` skill {pin['version']}", notice)
         self.assertEqual(notice.count("not the source repository"), 2)
         self.assertIn("GitHub provenance", notice)
         self.assertIn("no license file", notice)
@@ -217,6 +222,14 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
         skill = read("SKILL.md")
         self.assertIn(f"version: {MANIFEST['version']}", skill.splitlines())
 
+    def test_planning_binds_build_checks_and_tests_to_the_installed_launcher(self):
+        planning = read("skills/brownfield-feature-planning/SKILL.md")
+        phases = section(planning, "### 4. Build reviewable phases", "### 5. Define limits")
+        self.assertIn("If a development environment is installed, name its documented launcher verb "
+                      "for every build, check and test in the plan and each ticket.", phases)
+        self.assertIn("Include demo builds; list no host toolchain prerequisite.", phases)
+        self.assertIn("Otherwise use the documented project procedure.", phases)
+
     def test_role_contracts_route_environment_work_and_keep_no_retired_skill(self):
         planner = read("templates/roles/planner.SOUL.md.template")
         coder = read("templates/roles/coder.SOUL.md.template")
@@ -228,7 +241,9 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
         self.assertIn("account for it in the plan", planner)
         self.assertIn("apply its installer to the actual project root", planner)
         self.assertIn("reuse a suitable existing environment instead of recreating it per ticket", planner)
-        self.assertIn("route execution to the documented project container commands", coder)
+        self.assertIn("pass the project agent-guide path to Codex for build, check and test", coder)
+        self.assertIn("Use only its documented launcher verbs for those steps, including demo builds; bind Codex to them.", coder)
+        self.assertIn("do not fall back to a host toolchain", coder)
         self.assertIn("route execution to the documented project container commands", reviewer)
 
         # Planner demo decision: retire on both answers, stop on unknown ownership.
