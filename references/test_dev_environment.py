@@ -9,8 +9,8 @@ MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 PINS = {
     "disposable-demo": {
         "repo": "https://github.com/ataian/disposable-demo",
-        "revision": "444ef54beba5f6a9b177d73a58b1980af83a68d4",
-        "version": "0.2.2",
+        "revision": "cf54329d16c809f794de23d8652220b067aa24b1",
+        "version": "0.2.3",
         "subpaths": [
             "SKILL.md",
             "README.md",
@@ -176,6 +176,7 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
             readme,
         )
         self.assertIn("also receive the pinned [disposable-demo]", readme)
+        self.assertIn(PINS["disposable-demo"]["revision"], readme)
 
     def test_sources_and_notice_record_provenance_and_permission_boundary(self):
         sources = read("references/upstream-sources.md")
@@ -260,22 +261,6 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
         self.assertIn("write the exact reviewed commit on the card, read it back, then release it", planner)
         self.assertIn("branch HEAD is not a substitute", planner)
 
-        # Local Maker-only direct owner handover; the pinned upstream rule stays untouched.
-        for clause in (
-            "Direct owner handover for this team only",
-            "the installed upstream `disposable-demo` skill prohibits credentials in chat",
-            "you are the handover operator instead of its private-editor-only route",
-            "one row per intended demo user with username, role and effective provisioned password",
-            "`<project>/demo/.runtime/accounts.json`",
-            "private handover record path the Coder recorded on the card",
-            "No file-pointer-only handover.",
-            "Do not send tokens, bootstrap/service credentials or non-demo accounts",
-            "keep passwords off cards and out of review evidence",
-            "report the blocked handover",
-        ):
-            with self.subTest(clause=clause):
-                self.assertIn(clause, planner)
-
         # Coder build/provision contract and failure exit.
         for clause in (
             "build the required application images from the recorded reviewed revision",
@@ -299,8 +284,39 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, reviewer)
-        # The blocked chat-credential route leaves the existing handover clause intact.
-        self.assertNotIn("one row for each intended demo user", planner)
+
+    def test_planner_demo_completion_report_uses_project_channel(self):
+        planner = read("templates/roles/planner.SOUL.md.template")
+        report = section(planner, "- When the last required ticket is DONE,", "\n\n")
+        for clause in (
+            "For a demo handover, send that report to the configured Mattermost project channel.",
+            "the reviewed commit, the verified browser URL, a concrete SSH local-forward command when needed",
+            "what the data shows; disclose untested client-side access and name each criterion the demo cannot demonstrate",
+            "Offer a retrospective in that report and run it only on request.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, report)
+        for obsolete in ("direct owner handover", "customer dm", "owner-only", "private-editor",
+                         "prohibits credentials in chat"):
+            with self.subTest(obsolete=obsolete):
+                self.assertNotIn(obsolete, planner.lower())
+
+    def test_planner_demo_report_uses_provisioned_demo_accounts_or_reports_block(self):
+        planner = read("templates/roles/planner.SOUL.md.template")
+        report = section(planner, "- When the last required ticket is DONE,", "\n\n")
+        for clause in (
+            "For a demo with user accounts, include one row per intended demo user with username, role, "
+            "and effective provisioned password.",
+            "For Keycloak read the intended entries from `<project>/demo/.runtime/accounts.json`",
+            "for other authentication use the account record linked by the Coder on the card",
+            "Use the provisioned values, not guesses from current settings; a file pointer does not replace them.",
+            "Exclude tokens, bootstrap and service credentials, and non-demo accounts.",
+            "Keep passwords off cards and out of logs, command arguments, and review evidence.",
+            "If an effective password is unavailable or the record is unreadable from your execution context, "
+            "report the blocked handover without claiming completion or widening permissions.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, report)
 
 
 if __name__ == "__main__":
