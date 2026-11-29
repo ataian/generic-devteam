@@ -160,7 +160,7 @@ class ReasoningContractTests(unittest.TestCase):
         self.assertNotIn("retire a running demonstration runtime", planner)
         self.assertNotIn("teardown verb", planner)
         self.assertIn("one final `Demo handover` card", planner)
-        self.assertIn("operator-approved canonical `docker_host`", planner)
+        self.assertNotIn("`docker_host`", planner)
 
         # Planning release binds the exact reviewed commit and fails closed.
         self.assertIn("read the completed dependency's Reviewer verdict", planner)
@@ -173,7 +173,7 @@ class ReasoningContractTests(unittest.TestCase):
         self.assertIn("Build failure stops the card.", coder)
         self.assertIn("Use the installed `disposable-demo` skill", coder)
         self.assertIn("provision required accounts and roles through the project's authentication mechanism", coder)
-        self.assertIn("independently recorded `docker_daemon_id`", coder)
+        self.assertNotIn("`docker_daemon_id`", coder)
         self.assertIn("No demo build verb", coder)
         self.assertIn("do not substitute stale images, silently purge or hand over a partial demo", coder)
         self.assertIn("put its path, never the passwords, on the card", coder)
@@ -351,7 +351,7 @@ class ReasoningContractTests(unittest.TestCase):
         self.assertNotIn("demo-handover", rendered)
         self.assertNotIn("DEMO_PASSWORD", rendered)
         fixture = render_role(self.template("coder"), self.values("coder"), "coder")
-        self.assertEqual(len(fixture.encode()), 9586)
+        self.assertEqual(len(fixture.encode()), 9305)
         self.assertEqual(len(fixture.splitlines()), 70)
 
     def test_voltagent_specialists_keep_original_settings_outside_parent_matrix(self):

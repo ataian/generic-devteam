@@ -239,8 +239,9 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
         self.assertIn("one final `Demo handover` card", planner)
         self.assertIn("dependent on the last reviewed implementation", planner)
         self.assertIn("Keep the card blocked and not eligible for automatic promotion.", planner)
-        self.assertIn("operator-approved canonical `docker_host`", planner)
-        self.assertIn("independently recorded `docker_daemon_id`", planner)
+        for role in (planner, coder):
+            self.assertNotIn("`docker_host`", role)
+            self.assertNotIn("`docker_daemon_id`", role)
         self.assertIn("write the exact reviewed commit on the card, read it back, then release it", planner)
         self.assertIn("branch HEAD is not a substitute", planner)
 
@@ -266,7 +267,6 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
             "Build failure stops the card.",
             "Use the installed `disposable-demo` skill",
             "provision required accounts and roles through the project's authentication mechanism",
-            "missing or conflicting binding stops installation",
             "No demo build verb",
             "do not substitute stale images, silently purge or hand over a partial demo",
             "put its path, never the passwords, on the card",
