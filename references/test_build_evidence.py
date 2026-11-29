@@ -67,6 +67,17 @@ class BuildEvidenceTests(unittest.TestCase):
                 for marker in ("rollout-", "t_83a3536e", "DIAGNOSE_", "codex/carter", "codex/daniel"):
                     self.assertNotIn(marker, text)
 
+    def test_single_file_mount_evidence_checks_running_target(self):
+        verification = (SKILL / "SKILL.md").read_text().split("## Verification\n", 1)[1]
+        for clause in (
+            "When acceptance depends on a changed configuration file bind-mounted individually",
+            "verify the bytes visible at the mount in the running container",
+            "A host digest or successful reload alone does not prove",
+            "without exposing secrets",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, verification)
+
     def test_role_rules_and_grant_ownership(self):
         coder = (ROOT / "templates/roles/coder.SOUL.md.template").read_text()
         planner = (ROOT / "templates/roles/planner.SOUL.md.template").read_text()
