@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
@@ -483,7 +483,7 @@
     },
     "dev-environment": {
       "original_repo": "https://github.com/ataian/dev-environment",
-      "source_revision": "5229ffd8de5840687725b6d107347d83ad6107d8",
+      "source_revision": "183812f2b5cb633c5ac8b59920ae47382ffbae70",
       "legal_files": [],
       "subpaths": [
         "SKILL.md",
