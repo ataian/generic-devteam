@@ -79,6 +79,11 @@ class ReasoningContractTests(unittest.TestCase):
                 self.assertEqual({f for f in fields if "REASONING" in f}, required)
                 self.assertEqual(fields, set(MANIFEST["role_templates"][role]["render_fields"]))
 
+    def test_rendered_coder_names_the_bundled_codex_skill(self):
+        rendered = render_role(self.template("coder"), self.values("coder"), "coder")
+        skill_names = re.findall(r"Native `([^`]+)` skill", rendered)
+        self.assertEqual(skill_names, ["codex"])
+
     def test_rendered_development_authority_agrees_and_keeps_role_boundaries(self):
         """Rendered instruction contract, not an agent/runtime behavior test."""
         rendered = {role: render_role(self.template(role), self.values(role), role)
@@ -352,7 +357,7 @@ class ReasoningContractTests(unittest.TestCase):
         self.assertNotIn("demo-handover", rendered)
         self.assertNotIn("DEMO_PASSWORD", rendered)
         fixture = render_role(self.template("coder"), self.values("coder"), "coder")
-        self.assertEqual(len(fixture.encode()), 9514)
+        self.assertEqual(len(fixture.encode()), 9507)
         self.assertEqual(len(fixture.splitlines()), 70)
 
     def test_voltagent_specialists_keep_original_settings_outside_parent_matrix(self):

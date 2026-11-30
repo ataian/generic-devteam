@@ -61,7 +61,7 @@ Preserve native runtime state separately from immutable upstream package files.
 Record required source, observed installed source, hashes, targets and native readbacks separately in the existing private setup/update record.
 Unknown installed provenance stays unknown until resolved; matching current bytes do not prove an earlier pristine baseline.
 
-Hermes core, `hermes-codex` and `sdlc-review` are native-managed prerequisites without Maker pins.
+Hermes core and the native skills `codex` and `sdlc-review` are native-managed prerequisites without Maker pins. `hermes-codex` is the manifest component ID, not the skill name.
 Maker does not install, upgrade, downgrade or repair Hermes or its distribution skills.
 The Hindsight pin covers only `hindsight-integrations/hermes` and legal files; its service remains outside Maker updates.
 Codex CLI has a release/source target, not an automatic shared-binary replacement instruction.
@@ -92,7 +92,7 @@ CBM's existing static asset evidence derives from its selected `v0.12.1` source;
 | Component | Original source | Required scope | Target |
 |---|---|---|---|
 | <a id="hermes-core"></a>Hermes base | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent), [documentation](https://hermes-agent.nousresearch.com/docs/) | Existing functional Hermes installation | All Hermes roles |
-| <a id="hermes-codex"></a>Hermes-codex | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | Complete `skills/autonomous-ai-agents/codex` | Hermes Coder |
+| <a id="hermes-codex"></a>`codex` (Hermes skill) | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | Complete `skills/autonomous-ai-agents/codex` | Hermes Coder |
 | <a id="hermes-review"></a>sdlc-review | [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | Complete `skills/devops/sdlc-review` | Hermes Reviewer |
 | <a id="codex-cli"></a>Codex CLI | [openai/codex](https://github.com/openai/codex) | Suitable existing binary or official release for the target system | Team-Codex |
 | <a id="superpowers"></a>Superpowers | [obra/superpowers](https://github.com/obra/superpowers) | Complete plugin repository including `.hermes-plugin/plugin.yaml`, `__init__.py` and `skills/` | Hermes Planner |

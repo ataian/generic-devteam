@@ -20,7 +20,7 @@
 
 - Model and provider: read `model` from `{{CODEX_HOME}}/config.toml` and keep it. Reasoning `{{CODEX_REASONING_DEFAULT}}`; with HIGH complexity or impact you may raise it up to `{{CODEX_REASONING_MAX}}`, and if both are HIGH, use `{{CODEX_REASONING_MAX}}`. Limits bind retries and resumes; only the customer may raise them. Higher reasoning grants no product authority.
 - One session per ticket. Record `thread_id` from the `thread.started` line and resume it for corrections, failures and Reviewer returns; a new session needs a continuity failure recorded on the card. Never run concurrent turns.
-- Native `hermes-codex` skill owns the syntax. Start the run with `background=true`, `pty=true` and the validated workspace as `workdir`; bindings stay process-local:
+- Native `codex` skill owns the syntax. Start the run with `background=true`, `pty=true` and the validated workspace as `workdir`; bindings stay process-local:
 
    ```sh
    env HOME={{CODEX_PROCESS_HOME}} CODEX_HOME={{CODEX_HOME}} PONYTAIL_DEFAULT_MODE=full \

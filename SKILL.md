@@ -1,7 +1,7 @@
 ---
 name: generic-devteam
 description: Set up or update a native Hermes project team.
-version: 4.0.8
+version: 4.0.9
 author: Max
 license: MIT
 platforms: [linux]
