@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {

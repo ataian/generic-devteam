@@ -1,4 +1,4 @@
-"""Static contracts for P8 build evidence, grants and managed-file authority."""
+"""Build evidence, executable grant contracts and managed-file authority."""
 import json
 import os
 from pathlib import Path
@@ -99,19 +99,11 @@ class BuildEvidenceTests(unittest.TestCase):
         update = (ROOT / "references/update.md").read_text()
         for clause in (
             "DEMO_ENTRYPOINT='<canonical absolute demonstration entrypoint from the installed demo guide>'",
-            "DEV_ENTRYPOINT='<canonical absolute development entrypoint from the installed dev guide>'",
-            '"$(entry "$DEV_ENTRYPOINT" check)"',
-            '"$(entry "$DEV_ENTRYPOINT" build)"',
             '"$(entry "$DEMO_ENTRYPOINT" start)"',
             '"$(entry "$DEMO_ENTRYPOINT" user)"',
             "Never grant an `env *` wrapper.",
             "A demonstration launcher takes one verb and no operand.",
-            "Never translate a test selector into a wildcard",
             "Include `stop` and `purge` only for a profile the operator authorized",
-            '"$(entry "$DEV_ENTRYPOINT" test-selected TherapyServiceTest)"',
-            '"$(entry "$DEV_ENTRYPOINT" start)"',
-            '"$(entry "$DEV_ENTRYPOINT" update)"',
-            "Never a selector wildcard.",
             "`purge` is never a fallback for `retire`.",
             "Merge into the approved list without dropping unrelated entries.",
             "never as an argument and never in a grant",
@@ -121,7 +113,6 @@ class BuildEvidenceTests(unittest.TestCase):
             "Preserve every existing unrelated entry and every existing independently approved Docker entry.",
             'Add `$(entry "$DEMO_ENTRYPOINT" user)` only when `demo.json` declares a `keycloak_service`.',
             "An entry containing `*`, `?` or `[` is matched as a glob even inside quotes",
-            "a launcher entry must be exact and free of those characters",
             "Reuse a line the guide already renders.",
             "never by concatenating an unquoted path with a verb",
             "Keep them separate from the launcher entries above",
@@ -136,8 +127,8 @@ class BuildEvidenceTests(unittest.TestCase):
         self.assertIn("four Docker entries", legacy)
         self.assertIn("keep it unresolved for the operator", legacy)
         self.assertIn("do not narrow the wildcard grants to specific verbs", legacy)
-        self.assertIn("add no wildcard selector", legacy)
-        self.assertIn("Do not carry over a retired launcher entry", legacy)
+        self.assertIn("Use its shared dev operation", legacy)
+        self.assertIn("Do not reconstruct retired launcher forms", legacy)
         self.assertIn("### Project command grants", setup)
         self.assertIn("Reconcile the profile settings", update)
         for text in (setup, update):
@@ -145,55 +136,40 @@ class BuildEvidenceTests(unittest.TestCase):
             self.assertNotIn("docker volume ls", text)
             self.assertNotIn("env * docker *", text)
         self.assertIn("Treat a baseline missing any required Docker entry as obsolete", update)
-        self.assertIn('hermes -p "$profile" config get command_allowlist --json', setup)
+        self.assertIn('native(profile, "get", "--json")', setup)
         self.assertIn("a profile grant is not proof of Team-Codex runtime access", setup)
 
     def test_existing_team_adoption_reconciles_only_verified_launcher_grants(self):
-        """Policy contract: a verified 3.1.1 baseline is not current at 4.0.0 adoption."""
         update = (ROOT / "references/update.md").read_text()
-        self.assertIn(
-            "Treat it as obsolete as well when a `4.0.0` [environment skill adoption]"
-            "(#environment-skill-adoption-400) is proposed or pending", update)
-        self.assertIn(
-            "even though that verified prior baseline already contains all four Docker entries",
-            update)
-        rows = [row for row in update.splitlines()
-                if row.startswith("   | `4.0.0` pinned-environment adoption")]
-        self.assertEqual(len(rows), 1, "adoption grant trigger must be one table row")
-        row = rows[0]
+        row = next(row for row in update.splitlines()
+                   if row.startswith("   | Obsolete Maker-owned launcher entries"))
         for clause in (
-            "including a pending resume",
-            "even though the baseline already contains all four Docker entries",
+            "including `4.0.0` pinned-environment adoption and pending resume",
+            "even though it contains all four Docker entries",
             "git show BASELINE:references/setup.md",
-            "exact installed demo and dev guides",
-            "remove only an obsolete Maker-managed launcher entry outside that set",
+            "Remove only obsolete Maker-owned dev entries",
+            "remove only verified obsolete Maker-owned demo entries outside that set",
             "Keep every unrelated, local and existing Docker entry",
             "this row changes launcher entries only",
-            "Add no wildcard to either launcher",
-            "exact additions and removals in the update approval",
-            "same native `config set command_allowlist` write",
-            "compare the whole readback with the approved result",
-            "keep the entry and the adoption `pending`",
-            "Save the new list under `confirmed_bindings.command_allowlists` "
-            "only after the readback matches",
-            "file-helper rollback does not restore grants",
+            "Add no demo wildcard.",
+            "keep the entry and the reconciliation `pending`",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, row)
-        # The adoption reuses the general gate, delta and readback rule, not a parallel procedure.
-        self.assertIn(
+        for clause in (
             "Report the exact additions, removals and unrelated local grants before approval",
-            update)
-        self.assertIn("Save a new baseline only after native readback matches the approved result", update)
-        self.assertNotIn("test-selected *", row)
-        self.assertLess(row.index("exact additions and removals in the update approval"),
-                        row.index("same native `config set command_allowlist` write"))
-        self.assertLess(row.index("same native `config set command_allowlist` write"),
-                        row.index("Save the new list under `confirmed_bindings.command_allowlists`"))
+            "use `dev_grants preview`",
+            "run `dev_grants apply`",
+            "including file no-ops and resumed companions",
+            "Compare each whole native JSON readback with the approved final array",
+            "file-helper rollback does not restore grants",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, update)
         adoption = update.split("### Environment skill adoption (4.0.0)", 1)[1].split("\n### ", 1)[0]
         self.assertIn("including its [role grant reconciliation](#prepare-and-review-one-team)",
                       adoption)
-        self.assertIn("the role grant reconciliation above", adoption)
+        self.assertIn("[role grant application](#activity-and-application)", adoption)
         self.assertIn("including a pending role grant reconciliation", adoption)
 
     def grant_section(self):
@@ -226,7 +202,8 @@ if len(args) >= 3 and args[0] == "config":
     if action == "set" and key == "command_allowlist" and len(args) == 4:
         with open(state, "w") as stream:
             stream.write(args[3])
-        open(state + ".set", "w").close()
+        with open(state + ".set", "a") as stream:
+            stream.write("set\\n")
         sys.exit(0)
 sys.exit(2)
 '''
@@ -243,9 +220,7 @@ sys.exit(2)
                 (state_dir / f"{profile}.json").write_text(json.dumps(entries))
             lines = []
             for line in block.splitlines():
-                if line.startswith("DEV_ENTRYPOINT="):
-                    line = "DEV_ENTRYPOINT=" + (shlex.quote(dev) if dev else "''")
-                elif line.startswith("DEMO_ENTRYPOINT="):
+                if line.startswith("DEMO_ENTRYPOINT="):
                     line = "DEMO_ENTRYPOINT=" + (shlex.quote(demo) if demo else "''")
                 lines.append(line)
             script = root / "grants.sh"
@@ -253,102 +228,117 @@ sys.exit(2)
             environment = os.environ.copy()
             environment["PATH"] = f"{bin_dir}:{environment['PATH']}"
             environment["GRANT_STATE"] = str(state_dir)
+            environment["PROJECT_DIR"] = str(Path(dev).parent.parent) if dev else str(root)
+            environment["DEV_PROJECT_STATE"] = "installed" if dev else "absent"
             environment["PLANNER_PROFILE"] = "planner"
             environment["CODER_PROFILE"] = "coder"
             environment["REVIEWER_PROFILE"] = "reviewer"
             environment.update(env_extra or {})
             result = subprocess.run(["bash", "-eu", str(script)], env=environment,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            self.last_grant_returncode = result.returncode
-            self.last_grant_stderr = result.stderr.decode() + result.stdout.decode()
+            self.last_grant_stderr = result.stderr.decode()
+            self.last_grant_stdout = result.stdout.decode()
             if expect_failure:
                 self.assertNotEqual(result.returncode, 0, result.stdout.decode())
             else:
                 self.assertEqual(result.returncode, 0, result.stderr.decode())
+            self.grant_writes = {path.name.split(".")[0]: len(path.read_text().splitlines())
+                                 for path in state_dir.glob("*.set")}
             return {profile: json.loads((state_dir / f"{profile}.json").read_text())
                     for profile in ("planner", "coder", "reviewer")
                     if (state_dir / f"{profile}.json").exists()}
 
-    def test_project_grant_merge_is_exact_and_preserves_existing_entries(self):
+    def test_bound_dev_grants_converge_without_rewriting_correct_roles(self):
+        with tempfile.TemporaryDirectory(prefix="maker-bound-project-") as raw:
+            dev = Path(raw) / "dev" / "dev.sh"
+            dev.parent.mkdir()
+            dev.write_text("#!/bin/sh\nexit 99\n")
+            dev.chmod(0o755)
+            docker = ["docker", "docker *", "docker-compose", "docker-compose *"]
+            original = {role: docker + [f"local-{role} *", f"local-{role}"]
+                        for role in ("planner", "coder", "reviewer")}
+            path = shlex.quote(str(dev))
+            expected = {role: entries + [path, f"{path} *"] for role, entries in original.items()}
+            partial = {**expected, "reviewer": expected["reviewer"][:-1]}
+            block = self.grant_block()
+            for case, before, after, writes in (
+                ("fresh", original, expected, {"planner": 1, "coder": 1, "reviewer": 1}),
+                ("partial", partial, expected, {"reviewer": 1}),
+                ("repeat", expected, expected, {}),
+                ("absent", original, original, {}),
+            ):
+                with self.subTest(case=case):
+                    launcher = "" if case == "absent" else str(dev)
+                    if case == "absent":
+                        dev.unlink()
+                    self.assertEqual(self.run_grant_block(block, launcher, "", before), after)
+                    self.assertEqual(self.grant_writes, writes)
+
+    def test_demo_and_docker_grants_preserve_existing_entries(self):
         block = self.grant_block()
-        dev = '/opt/dev env/bin/"dev" \\ tool $X'
         demo = "/opt/demo app/bin/demo"
         existing = {
             "coder": ["unrelated-tool run", "docker", "docker *", "docker-compose"],
             "reviewer": ["docker", "docker *", "docker-compose", "docker-compose *", "keep-me"],
         }
-        lists = self.run_grant_block(block, dev, demo, existing)
+        lists = self.run_grant_block(block, "", demo, existing)
         docker = ["docker", "docker *", "docker-compose", "docker-compose *"]
-        demo_commands = [shlex.join([demo, verb]) for verb in ("start", "status", "retire")]
-        self.assertEqual(lists["planner"], docker + [f"{shlex.quote(demo)} status",
-                                                     f"{shlex.quote(demo)} retire"])
-        self.assertEqual(lists["coder"], existing["coder"] + [
-            "docker-compose *",
-            f"{shlex.quote(demo)} start", f"{shlex.quote(demo)} status",
-            shlex.join([dev, "help"]), shlex.join([dev, "build"]),
-            shlex.join([dev, "check"]), shlex.join([dev, "test"])])
-        self.assertEqual(lists["reviewer"], existing["reviewer"] + [
-            f"{shlex.quote(demo)} status", shlex.join([dev, "check"])])
-        for role, entries in lists.items():
-            with self.subTest(role=role):
-                self.assertEqual(len(entries), len(set(entries)))
-                self.assertNotIn(f"{shlex.quote(demo)} user", entries)
-                self.assertNotIn(f"{demo} status", entries)
-        for command in demo_commands:
-            with self.subTest(command=command):
-                self.assertEqual(shlex.split(command), [demo, command.rsplit(" ", 1)[1]])
-        for retired in ("test-all", "test-selected *", "build *", "start *", "retire *",
-                        "retire [SHA]", "&&"):
-            with self.subTest(retired=retired):
-                self.assertNotIn(retired, block)
-        setup = (ROOT / "references/setup.md").read_text()
-        self.assertNotIn('config set command_allowlist "[\\\"', setup)
-
-    def test_project_grant_entries_match_the_exact_rendered_invocation(self):
-        """A path with spaces is quoted once, exactly as the guide renders it.
-
-        Selector fixture: /home/mariko/projects/mtb/de.uke.iam.mtb/docker/dev/AGENTS.md:40-41
-        renders `dev.sh test-selected TherapyServiceTest` and the quoted `Class#method` form.
-        """
-        block = self.grant_block()
-        dev = "/fixture/space project/dev/dev.sh"
-        demo = "/fixture/space project/demo/demo.sh"
-        selector = "TherapyServiceTest#addTherapyNormalizesChildReferenceToRoot"
-        exact = shlex.join([dev, "test-selected", selector])
-        self.assertEqual(exact, f"'{dev}' test-selected '{selector}'")
-        extra = f'merge_grants "$CODER_PROFILE" "$(entry "$DEV_ENTRYPOINT" test-selected {shlex.quote(selector)})"\n'
-        lists = self.run_grant_block(block, dev, demo, extra=extra)
-        self.assertIn(f"'{dev}' build", lists["coder"])
-        self.assertIn(f"'{demo}' start", lists["coder"])
-        self.assertEqual(lists["coder"][-1], exact)
-        self.assertIn("test-selected 'TherapyServiceTest#addTherapyNormalizesChildReferenceToRoot'",
-                      lists["coder"][-1])
-        for role, entries in lists.items():
-            with self.subTest(role=role):
-                for command in entries:
-                    if command.startswith("docker"):
-                        continue
-                    self.assertFalse(any(char in command for char in "*?["), command)
+        self.assertEqual(lists, {
+            "planner": docker + [shlex.join([demo, verb]) for verb in ("status", "retire")],
+            "coder": existing["coder"] + ["docker-compose *"] +
+                     [shlex.join([demo, verb]) for verb in ("start", "status")],
+            "reviewer": existing["reviewer"] + [shlex.join([demo, "status"])],
+        })
 
     def test_project_grant_merge_rejects_glob_launcher_entries(self):
         block = self.grant_block()
-        dev = "/opt/dev/bin/dev"
         demo = "/opt/demo/bin/demo"
-        seed = {"planner": [], "coder": [], "reviewer": []}
-        baseline = self.run_grant_block(block, dev, demo, seed)
-        for selector in ("*", "Class?", "Class[AB]"):
-            with self.subTest(selector=selector):
-                extra = (f'merge_grants "$CODER_PROFILE" '
-                         f'"$(entry "$DEV_ENTRYPOINT" test-selected {shlex.quote(selector)})"\n')
-                lists = self.run_grant_block(block, dev, demo, seed, extra=extra,
+        seed = self.run_grant_block(block, "", demo)
+        for pattern in ("/fixture/dev/dev.sh *", f"{demo} ?", f"{demo} [AB]"):
+            with self.subTest(pattern=pattern):
+                extra = f'merge_grants "$CODER_PROFILE" {shlex.quote(pattern)}\n'
+                lists = self.run_grant_block(block, "", demo, seed, extra=extra,
                                              expect_failure=True)
-                self.assertNotEqual(self.last_grant_returncode, 0)
                 self.assertIn("glob metacharacter", self.last_grant_stderr)
-                self.assertEqual(lists["coder"], baseline["coder"])
+                self.assertEqual(lists, seed)
+                self.assertEqual(self.grant_writes, {})
+
+    def test_dev_grant_preview_and_input_failures_do_not_write(self):
+        definitions = self.grant_block().split("# Setup application only.", 1)[0]
+        with tempfile.TemporaryDirectory(prefix="maker-bound-project-") as raw:
+            dev = Path(raw) / "dev" / "dev.sh"
+            dev.parent.mkdir()
+            dev.touch(mode=0o755)
+            roles = ("planner", "coder", "reviewer")
+            seed = {role: [f"keep-{role}"] for role in roles}
+            path = shlex.quote(str(dev))
+            preview = definitions + "dev_grants preview\n"
+            self.assertEqual(self.run_grant_block(preview, str(dev), "", seed), seed)
+            proposed = dict(line.split("\t", 1) for line in self.last_grant_stdout.splitlines())
+            self.assertEqual({role: json.loads(value) for role, value in proposed.items()},
+                             {role: [*seed[role], path, f"{path} *"] for role in roles})
+            self.assertEqual(self.grant_writes, {})
+
+            apply = definitions + "dev_grants apply\n"
+            malformed = {**seed, "reviewer": [None]}
+            self.assertEqual(self.run_grant_block(apply, str(dev), "", malformed,
+                                                  expect_failure=True), malformed)
+            self.assertIn("not a string list", self.last_grant_stderr)
+            self.assertEqual(self.grant_writes, {})
+
+            self.assertEqual(self.run_grant_block(apply, str(dev), "", seed, expect_failure=True,
+                                                  env_extra={"DEV_PROJECT_STATE": ""}), seed)
+            self.assertIn("unresolved dev launcher installation", self.last_grant_stderr)
+            self.assertEqual(self.grant_writes, {})
+
+            dev.unlink()
+            self.assertEqual(self.run_grant_block(apply, str(dev), "", seed,
+                                                  expect_failure=True), seed)
+            self.assertIn("invalid bound dev launcher path", self.last_grant_stderr)
+            self.assertEqual(self.grant_writes, {})
 
     def test_project_grant_blocks_are_independent_of_docker_and_uninstalled_environments(self):
         block = self.grant_block()
-        dev = "/opt/dev/bin/dev"
         demo = "/opt/demo/bin/demo"
         docker = ["docker", "docker *", "docker-compose", "docker-compose *"]
         absent = self.run_grant_block(block, "", "")
@@ -357,30 +347,24 @@ sys.exit(2)
                 self.assertEqual(absent[role], docker)
         demo_only = self.run_grant_block(block, "", demo)
         self.assertEqual(demo_only["planner"][-1], f"{shlex.quote(demo)} retire")
-        self.assertFalse(any("dev.sh" in entry for entry in demo_only["coder"]))
-        dev_only = self.run_grant_block(block, dev, "")
-        self.assertFalse(any("demo" in entry for entries in dev_only.values()
-                             for entry in entries))
-        self.assertEqual(dev_only["reviewer"][-1], shlex.join([dev, "check"]))
+        self.assertFalse(any("dev.sh" in entry for entries in demo_only.values() for entry in entries))
 
     def test_project_grant_readback_is_compared_with_the_prior_merged_list(self):
         block = self.grant_block()
-        dev = "/opt/dev env/bin/dev"
         demo = "/opt/demo app/bin/demo"
         seed = {"planner": ["keep-me"]}
-        lists = self.run_grant_block(block, dev, demo, seed)
+        lists = self.run_grant_block(block, "", demo, seed)
         self.assertEqual(lists["planner"][0], "keep-me")
         self.assertIn(f"{shlex.quote(demo)} status", lists["planner"])
-        self.run_grant_block(block, dev, demo, seed, expect_failure=True,
+        self.run_grant_block(block, "", demo, seed, expect_failure=True,
                              env_extra={"GRANT_TRUNCATE_READBACK": "1"})
 
     def test_conditional_grant_entries_are_opt_in_and_added_once(self):
         block = self.grant_block()
-        dev = "/opt/dev/bin/dev"
         demo = "/opt/demo/bin/demo"
         line = 'merge_grants "$CODER_PROFILE" "$(entry "$DEMO_ENTRYPOINT" user)"\n'
-        lists = self.run_grant_block(block, dev, demo, extra=line * 2)
-        self.assertNotIn(f"{shlex.quote(demo)} user", self.run_grant_block(block, dev, demo)["coder"])
+        lists = self.run_grant_block(block, "", demo, extra=line * 2)
+        self.assertNotIn(f"{shlex.quote(demo)} user", self.run_grant_block(block, "", demo)["coder"])
         self.assertEqual(lists["coder"].count(f"{shlex.quote(demo)} user"), 1)
         self.assertEqual(lists["coder"][-1], f"{shlex.quote(demo)} user")
         self.assertIn(line.strip(), self.grant_section())
