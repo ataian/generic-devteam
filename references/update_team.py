@@ -15,6 +15,7 @@ import re
 import stat
 import subprocess
 import tempfile
+import tomllib
 import uuid
 from datetime import datetime, timezone
 
@@ -380,6 +381,28 @@ def setup_data(state):
     return data
 
 
+def verify_team_codex_config(values, coder_home):
+    expected_home = Path(coder_home) / 'devteam/codex-home'
+    home = values.get('CODEX_HOME')
+    if not isinstance(home, str) or not Path(home).is_absolute() or Path(home) != expected_home:
+        raise ValueError(f'CODEX_HOME must match the team config home: {expected_home}')
+    path = expected_home / 'config.toml'
+    try:
+        config = tomllib.loads(required_read(path).decode('utf-8'))
+    except (UnicodeError, tomllib.TOMLDecodeError):
+        raise ValueError(f'Invalid Team-Codex TOML: {path}') from None
+    for setup_key, config_key in (
+        ('CODEX_MODEL', 'model'),
+        ('CODEX_REASONING_DEFAULT', 'model_reasoning_effort'),
+    ):
+        expected = values.get(setup_key)
+        if not isinstance(expected, str) or not expected.strip():
+            raise ValueError(f'Missing or invalid confirmed {setup_key}: {path}')
+        actual = config.get(config_key)
+        if not isinstance(actual, str) or actual != expected:
+            raise ValueError(f'Team-Codex {config_key} missing, invalid or different: {path}')
+
+
 def initialize(repo, home, team_id, roles=None, legacy=False, base_commit=None, basis_evidence=None):
     if base_commit is not None and (legacy or not re.fullmatch(r'[0-9a-f]{40}', base_commit) or not basis_evidence):
         raise ValueError('Documented full base commit and evidence required; do not combine with legacy safepoint')
@@ -412,6 +435,8 @@ def initialize(repo, home, team_id, roles=None, legacy=False, base_commit=None, 
         actual = read(entry['target'])
         if actual is None or (not legacy and base_commit is None and actual != entry['content']):
             raise ValueError('Initial target does not match verified Maker output: ' + entry['target'])
+    if not legacy and base_commit is None:
+        verify_team_codex_config(setup['confirmed_values'], roles['coder']['home'])
     record = {'schema': SCHEMA, 'team_id': team_id, 'maker_commit': commit,
               'maker_version': version,
               'roles': roles, **setup, 'legacy_skills_unknown': legacy,

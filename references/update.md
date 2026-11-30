@@ -39,7 +39,7 @@
    ```
 
    This object is the value of `confirmed_bindings.roles`. If existing setup uses another binding layout, pass the same verified object through `--roles /private/roles.json`. Keep secrets out of updater arguments; `DEMO_PASSWORD` is stored only in private team state and never printed by the helper.
-2. **Bind the revision.** Inspect `git status --porcelain` before selecting the source. Require a clean, reviewed Maker checkout. Use its committed `HEAD` and exact target readbacks of all personalized SOULs and complete manifest-owned skill trees. Run:
+2. **Bind the revision.** Inspect `git status --porcelain` before selecting the source. Require a clean, reviewed Maker checkout. Use its committed `HEAD` and exact target readbacks of all personalized SOULs and complete manifest-owned skill trees. The fresh-team check reads `config.toml` under the confirmed Coder home at `devteam/codex-home`, with no symbolic links in the path. If the config-home binding is wrong, reconcile it using the fresh setup recipe before retrying. If either saved value is missing, invalid or different, set the top-level keys `model` and `model_reasoning_effort` to the exact confirmed `CODEX_MODEL` and `CODEX_REASONING_DEFAULT` strings, respectively. Repeat the affected native readbacks before retrying. Run:
 
    ```sh
    python3 -B references/update_team.py init --home /actual/planner-home --team-id actual-team-id

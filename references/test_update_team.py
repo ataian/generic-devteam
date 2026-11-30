@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import update_team as u
 import setup_settings
@@ -52,6 +53,13 @@ class UpdaterTests(unittest.TestCase):
         values['CODEX_BINARY'] = '/synthetic/bin/codex'
         values['CODEX_PROCESS_HOME'] = self.roles['team-codex']['home']
         values['CODEX_HOME'] = str(Path(self.roles['coder']['home']) / 'devteam/codex-home')
+        values['CODEX_MODEL'] = 'fixture-model'
+        self.codex_config = Path(values['CODEX_HOME']) / 'config.toml'
+        self.codex_config.parent.mkdir(parents=True, exist_ok=True)
+        self.codex_config.write_bytes(
+            b'model = "fixture-model"\nmodel_reasoning_effort = "medium"\n'
+            b'[plugins.fixture]\nenabled = true\n')
+        self.codex_config.chmod(0o600)
         # Synthetic demonstration password; never a real credential.
         values['DEMO_PASSWORD'] = 'Synthetic-Demo-Passphrase-9'
         self.bindings = {'board': 'sample', 'roles': self.roles, 'triage_recovery': {
@@ -77,6 +85,142 @@ class UpdaterTests(unittest.TestCase):
 
     def initialize(self, legacy=False):
         return u.initialize(self.repo, self.home, 'fixture-team', self.roles, legacy=legacy)
+
+    def assert_no_installation_baseline(self):
+        self.assertFalse((self.state / 'installation.json').exists())
+        self.assertFalse((self.state / 'baselines').exists())
+
+    def change_codex_setup_value(self, key, value, *, render_coder=False):
+        setup = u.setup_data(self.state)
+        values = setup['confirmed_values']
+        if value is None:
+            del values[key]
+        else:
+            values[key] = value
+        (self.state / 'setup.md').write_text('```json\n' + json.dumps(setup) + '\n```\n')
+        if render_coder:
+            for entry in u.desired(self.repo, self.base, self.roles, values, bindings=self.bindings):
+                if entry['role'] == 'coder' and Path(entry['target']).name == 'SOUL.md':
+                    Path(entry['target']).write_bytes(entry['content'])
+
+    def test_codex_readback_cli_rejects_missing_top_level_settings(self):
+        config = b'[plugins.fixture]\nenabled = true\n'
+        self.codex_config.write_bytes(config)
+        delivered = {e['target']: Path(e['target']).read_bytes() for e in
+                     u.desired(self.repo, self.base, self.roles,
+                               u.setup_data(self.state)['confirmed_values'], bindings=self.bindings)}
+        result = subprocess.run([sys.executable, '-B', u.__file__, '--repo', str(self.repo),
+                                 'init', '--home', str(self.home), '--team-id', 'fixture-team'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, 'init accepted missing Codex settings')
+        self.assertIn('Team-Codex model missing', result.stderr)
+        self.assertIn(str(self.codex_config), result.stderr)
+        self.assert_no_installation_baseline()
+        self.assertEqual(self.codex_config.read_bytes(), config)
+        self.assertEqual({p: Path(p).read_bytes() for p in delivered}, delivered)
+
+    def test_codex_readback_rejects_wrong_saved_values(self):
+        good = self.codex_config.read_bytes()
+        for config, message in (
+            (good.replace(b'fixture-model', b'other-model'), 'Team-Codex model missing'),
+            (good.replace(b'"medium"', b'"high"'), 'Team-Codex model_reasoning_effort missing'),
+            (good.replace(b'model_reasoning_effort = "medium"\n', b''),
+             'Team-Codex model_reasoning_effort missing'),
+            (b'[profiles.fixture]\n' + good, 'Team-Codex model missing'),
+            (good.replace(b'"fixture-model"', b'123'), 'Team-Codex model missing'),
+        ):
+            with self.subTest(config=config):
+                self.codex_config.write_bytes(config)
+                with self.assertRaisesRegex(ValueError, message) as failure:
+                    self.initialize()
+                self.assertIn(str(self.codex_config), str(failure.exception))
+                self.assertNotIn('other-model', str(failure.exception))
+                self.assert_no_installation_baseline()
+
+    def test_codex_readback_rejects_missing_confirmed_model(self):
+        self.change_codex_setup_value('CODEX_MODEL', None)
+        with self.assertRaisesRegex(ValueError, 'Missing or invalid confirmed CODEX_MODEL'):
+            self.initialize()
+        self.assert_no_installation_baseline()
+
+    def test_codex_readback_rejects_blank_confirmed_effort(self):
+        self.change_codex_setup_value('CODEX_REASONING_DEFAULT', ' ')
+        with self.assertRaises(ValueError):
+            self.initialize()
+        self.assert_no_installation_baseline()
+
+    def test_codex_readback_rejects_missing_or_invalid_toml(self):
+        for content, message in ((None, 'Missing required file'),
+                                 (b'\xff', 'Invalid Team-Codex TOML'),
+                                 (b'model = [ # fixture-private-content', 'Invalid Team-Codex TOML')):
+            with self.subTest(content=content):
+                if content is None:
+                    self.codex_config.unlink()
+                else:
+                    self.codex_config.write_bytes(content)
+                with self.assertRaisesRegex(ValueError, message) as failure:
+                    self.initialize()
+                self.assertIn(str(self.codex_config), str(failure.exception))
+                self.assertNotIn('fixture-private-content', str(failure.exception))
+                self.assert_no_installation_baseline()
+
+    def test_codex_readback_propagates_config_read_failure_before_writes(self):
+        original_read = u.read
+
+        def read(path):
+            if Path(path) == self.codex_config:
+                raise PermissionError('Unreadable fixture config: ' + str(path))
+            return original_read(path)
+
+        with patch.object(u, 'read', side_effect=read):
+            with self.assertRaises(PermissionError) as failure:
+                self.initialize()
+        self.assertIn(str(self.codex_config), str(failure.exception))
+        self.assert_no_installation_baseline()
+
+    def test_codex_readback_ignores_ambient_config_homes(self):
+        ambient = self.root / 'ambient'
+        for home in (ambient, ambient / '.codex', Path(self.roles['team-codex']['home'])):
+            home.mkdir(exist_ok=True)
+            (home / 'config.toml').write_bytes(self.codex_config.read_bytes())
+        self.codex_config.write_bytes(b'model = "wrong-model"\nmodel_reasoning_effort = "medium"\n')
+        with patch.dict(os.environ, HOME=str(ambient), CODEX_HOME=str(ambient)):
+            with self.assertRaisesRegex(ValueError, 'Team-Codex model missing') as failure:
+                self.initialize()
+        self.assertIn(str(self.codex_config), str(failure.exception))
+        self.assert_no_installation_baseline()
+
+    def test_codex_readback_rejects_relocated_and_symlinked_config(self):
+        foreign = self.root / 'other-codex-home'
+        foreign.mkdir()
+        (foreign / 'config.toml').write_bytes(self.codex_config.read_bytes())
+        self.change_codex_setup_value('CODEX_HOME', str(foreign), render_coder=True)
+        with self.assertRaisesRegex(ValueError, 'CODEX_HOME must match the team config home'):
+            self.initialize()
+        self.assert_no_installation_baseline()
+        self.change_codex_setup_value('CODEX_HOME', str(self.codex_config.parent), render_coder=True)
+        self.codex_config.unlink()
+        self.codex_config.symlink_to(foreign / 'config.toml')
+        with self.assertRaisesRegex(ValueError, 'Symlink rejected') as failure:
+            self.initialize()
+        self.assertIn(str(self.codex_config), str(failure.exception))
+        self.assert_no_installation_baseline()
+
+    def test_codex_readback_retry_preserves_unmanaged_config(self):
+        self.change_codex_setup_value('CODEX_REASONING_MAX', 'high', render_coder=True)
+        correct = (self.codex_config.read_bytes() +
+                   b'[model_providers.fixture]\nname = "fixture"\n')
+        self.codex_config.write_bytes(correct.replace(b'"medium"', b'"high"'))
+        with self.assertRaisesRegex(ValueError, 'Team-Codex model_reasoning_effort missing'):
+            self.initialize()
+        self.assert_no_installation_baseline()
+        self.codex_config.write_bytes(correct)
+        record = self.initialize()
+        self.assertTrue((self.state / 'installation.json').is_file())
+        self.assertTrue((self.state / 'baselines').is_dir())
+        self.assertNotIn(str(self.codex_config), {entry['target'] for entry in record['managed']})
+        self.assertEqual(self.codex_config.read_bytes(), correct)
+        self.assertEqual(u.file_mode(self.codex_config), 0o600)
 
     def change(self, relative='skills/brownfield-feature-planning/SKILL.md', text='\nNew upstream instruction.\n'):
         path = self.repo / relative
@@ -224,6 +368,7 @@ class UpdaterTests(unittest.TestCase):
         setup['confirmed_values'].pop('DEMO_PASSWORD')
         setup['confirmed_values'].update(CODEX_MODEL='native-model-id',
                                          PLANNER_REASONING='high', CODER_REASONING='medium')
+        self.codex_config.write_bytes(self.codex_config.read_bytes().replace(b'fixture-model', b'native-model-id'))
         template = (self.repo / 'templates/setup-record.md').read_text()
         self.assertEqual(template.count('```json\n'), 1)
         head, block = template.split('```json\n', 1)
@@ -1003,8 +1148,10 @@ class UpdaterTests(unittest.TestCase):
         self.git('fetch', '-q', str(original), u.LEGACY_COMMIT)
         target = self.home / 'SOUL.md'
         target.write_text('Local team note\n' + target.read_text())
+        self.codex_config.unlink()
         record = self.initialize(legacy=True)
         self.assertEqual(record['maker_commit'], '21cae6551c03b6ab84d004f41fc81c921e3e9837')
+        self.assertEqual(record['provenance'], 'user-defined-1.0.0-safepoint')
         self.assertFalse(record['historical_installation_verified'])
         self.assertEqual(len(record['managed']), 3)
         self.assertTrue(record['legacy_skills_unknown'])
@@ -1643,7 +1790,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(u.apply(self.home, plan, decision='skip')['status'], 'skipped')
         self.assertEqual(coder.read_bytes(), old_soul)
         self.assertFalse(instruction.exists())
-        code_home.mkdir(parents=True)
+        code_home.mkdir(parents=True, exist_ok=True)
         instruction.write_bytes(b'# Staged CAC fixture\n')
         result = u.apply(self.home, plan, decision='proceed', review='Checked fixture SOUL change',
                          dependency_review='Approved fixture file-only scope')
@@ -1969,10 +2116,12 @@ class UpdaterTests(unittest.TestCase):
     def test_documented_exact_base_keeps_existing_local_changes(self):
         target = self.home / 'SOUL.md'
         target.write_text('Existing local note\n' + target.read_text())
+        self.codex_config.unlink()
         record = u.initialize(self.repo, self.home, 'fixture-team', self.roles,
                               base_commit=self.base, basis_evidence='Existing setup proves this exact commit and all own skill copies')
         self.assertEqual(record['maker_commit'], self.base)
         self.assertEqual(record['provenance'], 'documented-setup-baseline')
+        self.assertFalse(record['historical_installation_verified'])
         self.assertTrue(target.read_text().startswith('Existing local note'))
         with self.assertRaises(ValueError):
             u.initialize(self.repo, self.home, 'other-team', self.roles, base_commit='HEAD')

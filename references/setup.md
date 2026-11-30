@@ -430,7 +430,7 @@ hermes -p "$PLANNER" kanban --board "$BOARD" notify-list "$TASK" --json
 
 1. Prerequisites: complete setup delivery, configuration/file readbacks and recovery binding. Complete assigned pinned-asset and native-loading readbacks before claiming completion. Skip excluded behavior/research checks.
 2. Follow [Team updates](update.md#record-a-new-team). If the team already exists, use its documented existing-team baseline path. Save actual role IDs and homes in private `confirmed_bindings.roles`. For `team-codex` use process HOME.
-3. Run `update_team.py init` against the reviewed committed Maker source. Initialization records the baseline only. It cannot install files, replace setup readbacks or certify upstream assets.
+3. Run `update_team.py init` against the reviewed committed Maker source. For a new team, `init` checks the saved top-level `model` and `model_reasoning_effort` against the exact confirmed `CODEX_MODEL` and `CODEX_REASONING_DEFAULT` strings before recording the baseline. It cannot install files, replace setup readbacks or certify upstream assets.
 4. Read back `devteam/installation.json` and pristine personalized `baselines/<sha256>`. Record package SemVer and exact Maker commit separately. Keep metadata, pristine baselines, proposals, backups, result journals and rollback evidence.
 
 ## Version-bound sources
