@@ -79,6 +79,25 @@ class PrototypeTests(unittest.TestCase):
             with self.subTest(removed=clause), self.assertRaises(AssertionError):
                 require_contract(text.replace(clause, ""))
 
+    def test_synthetic_offline_copy_preserves_clarification_boundaries(self):
+        body = self.text()
+        require_contract(body)
+        for clause in ("the Planner may put a throwaway copy of a verified synthetic offline export in planning `docs/`",
+                       "reversible text-only edge-case switcher",
+                       "Keep the source export untouched",
+                       "Open the copy locally without a product route, build or preview infrastructure"):
+            self.assertIn(clause, body)
+
+    def test_disputed_visuals_and_pixel_gate_exception(self):
+        visual = ROOT / "skills/screenshot-to-code/references/visual-check.md"
+        body = visual.read_text()
+        for clause in ("Record layout measurements, visible artwork, and raster evidence separately",
+                       "verify actual glyph fonts, painted bounds, and baselines",
+                       "vary neighboring text independently",
+                       "Measure a preexisting pixel gate failure outside the authorized edit scope before another run",
+                       "Bind any accepted exception to the exact candidate and report the threshold result as failed"):
+            self.assertIn(clause, body)
+
     def test_logic_and_ui_preserve_decision_methods_without_product_writes(self):
         logic = self.text("LOGIC.md")
         ui = self.text("UI.md")

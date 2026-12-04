@@ -32,6 +32,7 @@ Use a throwaway demo during the requirements interview when interaction better c
    - Layout, information hierarchy, or interaction presentation: [UI.md](UI.md).
    If the selected file is unavailable, report its path and continue verbal clarification. Do not invent the method.
 3. Write the demo directly in planning `docs/`. Open it with available local preview or browser tools and try the relevant controls. Distinguish actual execution from an unverified preview. If preview access is unavailable, provide the file and report the limit without building preview infrastructure.
+   For a text clarification, the Planner may put a throwaway copy of a verified synthetic offline export in planning `docs/` with a reversible text-only edge-case switcher. Keep the source export untouched and use the copy only as a planning aid. Open the copy locally without a product route, build or preview infrastructure.
 4. Let the customer explore the demo. Adjust it directly as needed in the same conversation. Simplify if construction grows into a development project. Return to verbal examples if the demo no longer saves decision effort.
 5. Record the answer and customer decision, or remaining uncertainty, in the conversation and existing planning documents. Resume grilling from that result without separate prototype acceptance. Carry only the clarified decision into the product plan. The demo provides no evidence of production correctness or approval of new scope.
 

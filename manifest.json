@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "4.2.1",
+  "version": "4.3.0",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
@@ -37,6 +37,7 @@
     "references/render_text.py",
     "references/setup.md",
     "references/setup_settings.py",
+    "references/team_engine.py",
     "references/test_bound_recovery.py",
     "references/test_brownfield_planning.py",
     "references/test_build_evidence.py",
@@ -48,6 +49,7 @@
     "references/test_retro.py",
     "references/test_review_investigation.py",
     "references/test_setup_settings.py",
+    "references/test_team_engine.py",
     "references/test_triage_recovery.py",
     "references/test_update_team.py",
     "references/update.md",
@@ -483,7 +485,7 @@
     },
     "dev-environment": {
       "original_repo": "https://github.com/ataian/dev-environment",
-      "source_revision": "183812f2b5cb633c5ac8b59920ae47382ffbae70",
+      "source_revision": "889654e965d2848d9b3c025aed13b105387333e2",
       "legal_files": [],
       "subpaths": [
         "SKILL.md",
@@ -491,6 +493,7 @@
         "references/toolchain.md",
         "scripts/dev.sh",
         "scripts/dev-runner.py",
+        "scripts/install.py",
         "scripts/run-in-tools.sh"
       ],
       "targets": {

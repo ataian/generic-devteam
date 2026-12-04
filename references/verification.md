@@ -40,7 +40,7 @@ Verify complete accepted role/skill files, native bindings and effective instruc
 
 ## Baseline and completion
 
-1. After all required outputs, including effective Team-Codex instructions and recovery binding, pass, follow [Record a new team](update.md#record-a-new-team).
+1. After all required outputs, including effective Team-Codex instructions, recovery binding and the [verified team engine](setup.md#team-docker-engine), pass, follow [Record a new team](update.md#record-a-new-team).
 2. Read back and validate private single setup JSON, `installation.json`, full managed mappings, transforms and pristine personalized `baselines/<sha256>` bytes locally. Use the [tool output contract](../SKILL.md#tool-output). Record baseline provenance, actual role homes (process HOME for `team-codex`), package SemVer and exact Maker commit separately. Keep directories 0700 and files 0600. Keep proposals, backups and journals when the update requires them.
 3. Use **Team configured; setup outputs verified** only after required outputs and baseline pass. Otherwise give the exact incomplete binding, preserved progress, next action and required authorization. For shared prerequisites, use only disclosed first-installation or separately approved [change scope](integrations.md).
 4. On resume, reconcile saved data with relevant native objects, correct stale prose and continue the incomplete step. Do not repeat confirmed choices or successful creates.

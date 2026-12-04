@@ -27,7 +27,7 @@ First Codex/analysis runtime installation can be included in the disclosed upfro
   derived IDs/collision resolution, actual native models/providers and reasoning, exactly one analysis branch,
   Codex Git identity/access, bank/board create-or-reuse, communication permissions, and execution scope.
 - Compatible Codex and chosen analysis runtime, or their disclosed approved first installation. Authorized profile-local installations, shared PM effects,
-  and activation. No server/account/daemon provisioning or project toolchain qualification.
+  and activation. Setup creates or verifies a dedicated user rootless Docker engine from available host prerequisites. Server and account provisioning and project toolchain qualification remain outside setup.
 
 ## Direkt aus dem Checkout verwenden
 
@@ -134,10 +134,10 @@ Concrete symptom/cause evidence and an exact reproducible check preserve the dir
 Unclear or competing causes, intermittent/state-dependent failures, performance isolation, or an unresolved/recurring apparent fix trigger the full method, including regressions emerging during ordinary implementation.
 Existing Planner routing, risk-sensitive verification, and independent review remain unchanged; complete-tree setup/update and native discovery checks do not prove live behavior.
 Relevant module/interface choices use caller-contract, complexity-encapsulation, abstraction-removal, and present-variability checks within existing design work.
-Planner, Coder and Reviewer receive the pinned [dev-environment](https://github.com/ataian/dev-environment) skill at `183812f2b5cb633c5ac8b59920ae47382ffbae70` for containerized build, check and test commands on the current checkout.
+Planner, Coder and Reviewer receive the pinned [dev-environment](https://github.com/ataian/dev-environment) skill 0.3.0 at `889654e965d2848d9b3c025aed13b105387333e2` for containerized build, check and test commands on the current checkout.
 Tool containers provide the project toolchain without host installations; developers build, run selected tests and can start the app from source.
 The installer discovers nested checkouts, native commands and selected services and writes `<project>/dev/AGENTS.md` plus a resolving pointer in each selected checkout's `AGENTS.md`; the single checkout mounts at `/workspace` and the writable cache at `/opt/project-cache`.
-Acceptance exercises a source edit and a new test. Demos and end-to-end tests of built images use the project's deployment configuration, outside this task. Setup may offer environment creation as a first task; neither setup nor updates execute it. Acquisition and readback use the [integration recipe](references/integrations.md#dev-environment).
+Source-workflow acceptance exercises a source edit and a new test. Projects can also configure `dev.sh test-package` to test an exact committed package on the team's verified private engine. Deployment and demo handoff follow separate project procedures. Setup may offer environment creation as a first task. An approved update stages and verifies an existing launcher on the dedicated engine. With no launcher, the verified binding is ready for first project installation. Acquisition and readback use the [integration recipe](references/integrations.md#dev-environment).
 Planner, Coder and Reviewer also receive the pinned [disposable-demo](https://github.com/ataian/disposable-demo) skill at `cf54329d16c809f794de23d8652220b067aa24b1`. A requested demonstration is one final reviewed card that builds images from the reviewed commit and hands over a local disposable runtime; setup delivers files only. Acquisition and readback use the [integration recipe](references/integrations.md#disposable-demo).
 The Planner also receives the owned [retro skill](skills/retro/README.md), adapted from Matt Pocock with full-process token economy.
 Request it with `/retro`, “Machen wir eine Retro zum letzten Lauf”, or a named historical session, ticket, or project.

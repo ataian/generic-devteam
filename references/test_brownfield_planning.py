@@ -353,6 +353,39 @@ class BrownfieldPackageTests(unittest.TestCase):
         self.assertNotIn("Resolve routine technical decisions within the planner's existing mandate", text)
         self.assertNotIn("answered planner question", text)
 
+    def test_status_inspection_reconciles_run_and_handoff_evidence(self):
+        text = (SKILL / "references/kanban-status-inspection.md").read_text()
+        fields = text.split("Handle missing metadata by field:", 1)[1].split("###", 1)[0]
+        self.assertIn(
+            "When the CLI projection is incomplete, reconcile the latest role, run end, and "
+            "claim/binding events for the exact task before a transition.",
+            fields,
+        )
+        self.assertIn("Stop if transition prerequisites remain unknown or conflict.", fields)
+        phase = text.split("## Determine the phase, not just the status label", 1)[1].split("##", 1)[0]
+        for clause in (
+            "Identify attachments by exact handoff commit on the existing card.",
+            "Read back required new attachment bytes and compare with the handoff source.",
+            "If authorized, repair missing evidence on that card without repeating a review transition.",
+            "Verify the actual candidate commit and diff before classifying a handoff as stale.",
+            "Git author date alone is insufficient. Verify deployment separately.",
+        ):
+            self.assertIn(clause, phase)
+
+    def test_recovery_binds_continuation_to_verified_commit_and_existing_card(self):
+        text = (SKILL / "references/kanban-triage-recovery.md").read_text()
+        resume = text.split("## Resume after a blocker or interrupted run", 1)[1].split("##", 1)[0]
+        for clause in (
+            "Distinguish the approved base, prior resume checkpoint, and exact reviewed candidate",
+            "For authorized continuation from review, resume in a clean checkout at the verified reviewed "
+            "commit without moving refs.",
+            "Stop if candidate identity or checkout cleanliness cannot be verified.",
+            "When the owner explicitly approves a correction independent of the final blocker, bind its "
+            "checkpoint commit, required tests, and stop condition to the same card before continuing.",
+            "Keep the final blocker and independent review in force.",
+        ):
+            self.assertIn(clause, resume)
+
     def test_workflow_migration_orders_old_ownership_before_new_authority(self):
         """Static update recipe contract; native migration fixtures are separate."""
         update = (ROOT / "references/update.md").read_text()
@@ -409,6 +442,29 @@ class BrownfieldPackageTests(unittest.TestCase):
             "Keep capability failures and verified quota pauses blocked until their actual cause is resolved.",
         ):
             self.assertIn(clause, text)
+
+
+    def test_operator_preview_handoff_checks_owner_state_and_command_scope(self):
+        text = (SKILL / "references/operator-script-acceptance.md").read_text()
+        for heading, clauses in (
+            ("Configuration and process boundaries", ("Resolve the authorized service owner",)),
+            ("Safe mutation and recovery", (
+                "For authorized first initialization, verify both database and retained volume are absent "
+                "before provisioning a fresh credential privately.",
+                "For existing or ambiguous state, verify the existing instance and credential path or stop. "
+                "Do not rotate credentials.",
+            )),
+            ("Real operator acceptance", (
+                "Distinguish a stale preview invocation from invalid Compose.",
+                "Stop and report invalid Compose.",
+                "Only under separately authorized commands, use the reviewed archive with unchanged Compose "
+                "and equivalent checks.",
+            )),
+        ):
+            with self.subTest(section=heading):
+                section = text.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+                for clause in clauses:
+                    self.assertIn(clause, section)
 
 
 if __name__ == "__main__":

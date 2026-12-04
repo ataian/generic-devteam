@@ -31,14 +31,15 @@ PINS = {
     },
     "dev-environment": {
         "repo": "https://github.com/ataian/dev-environment",
-        "revision": "183812f2b5cb633c5ac8b59920ae47382ffbae70",
-        "version": "0.2.0",
+        "revision": "889654e965d2848d9b3c025aed13b105387333e2",
+        "version": "0.3.0",
         "subpaths": [
             "SKILL.md",
             "references/install.md",
             "references/toolchain.md",
             "scripts/dev.sh",
             "scripts/dev-runner.py",
+            "scripts/install.py",
             "scripts/run-in-tools.sh",
         ],
         "references": ("SKILL.md", "references/install.md", "references/toolchain.md"),
@@ -89,6 +90,7 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
             any(path.startswith("tests/") for path in PINS["dev-environment"]["subpaths"]),
             "dev-environment ships no tests/ files; disposable-demo keeps tests/smoke.md",
         )
+        self.assertNotIn("references/development-verification.md", PINS["dev-environment"]["subpaths"])
         self.assertIn("tests/smoke.md", PINS["disposable-demo"]["subpaths"])
 
     def test_recipes_copy_selected_paths_with_git_modes_and_load_references(self):
@@ -96,7 +98,7 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
         for name, pin in PINS.items():
             with self.subTest(component=name):
                 self.assertIn(f'<a id="{name}"></a>', recipe)
-                section = recipe.split(f'<a id="{name}"></a>', 1)[1].split("\n<a id=", 1)[0]
+                component_recipe = recipe.split(f'<a id="{name}"></a>', 1)[1].split("\n<a id=", 1)[0]
                 for clause in (
                     pin["repo"],
                     pin["revision"],
@@ -108,11 +110,15 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
                     "delivery incomplete",
                     "guarded file-update rollback",
                 ):
-                    self.assertIn(clause, section)
+                    self.assertIn(clause, component_recipe)
                 for reference in pin["references"]:
-                    self.assertIn(f"`{reference}`", section)
+                    self.assertIn(f"`{reference}`", component_recipe)
         dev = recipe.split('<a id="dev-environment"></a>', 1)[1].split("\n<a id=", 1)[0]
         self.assertIn("no second Codex skill installation", dev)
+        self.assertIn("`scripts/install.py` are `100644`", dev)
+        apply_block = section(dev.split("After the existing setup/update approval", 1)[1], "```sh\n", "```")
+        self.assertEqual(apply_block.splitlines()[0], "umask 077")
+        self.assertIn("readback --proposal", apply_block)
         self.assertNotIn("demo-handover", recipe.split('<a id="disposable-demo"></a>', 1)[1]
                          .split('<a id="prototype"></a>', 1)[0])
 
@@ -172,9 +178,13 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
     def test_readme_keeps_the_environment_creation_offer(self):
         readme = read("README.md")
         self.assertIn(
-            "Setup may offer environment creation as a first task; neither setup nor updates execute it.",
+            "Setup may offer environment creation as a first task.",
             readme,
         )
+        self.assertIn("An approved update stages and verifies an existing launcher on the dedicated engine.", readme)
+        self.assertIn(PINS["dev-environment"]["revision"], readme)
+        self.assertIn("`dev.sh test-package`", readme)
+        self.assertIn("Deployment and demo handoff follow separate project procedures.", readme)
         self.assertIn("also receive the pinned [disposable-demo]", readme)
         self.assertIn(PINS["disposable-demo"]["revision"], readme)
 
@@ -200,6 +210,10 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
                 self.assertIn(pin["revision"], notice)
                 self.assertIn(pin["repo"], notice)
                 self.assertIn(f"`{name}` skill {pin['version']}", notice)
+        dev = sources.split('<a id="dev-environment"></a>', 1)[1].splitlines()[0]
+        self.assertIn(PINS["dev-environment"]["revision"], dev)
+        for path in PINS["dev-environment"]["subpaths"]:
+            self.assertIn(f"`{path}`", dev)
         self.assertEqual(notice.count("not the source repository"), 2)
         self.assertIn("GitHub provenance", notice)
         self.assertIn("no license file", notice)

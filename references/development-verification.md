@@ -22,6 +22,98 @@ Keep development fixtures outside installed role skill trees. Use the following 
 - **Skill contracts.** Use `test_diagnosing_bugs.py` for proportional paths, method pointer, delivery/legal and explicit Team-Codex invocation. Use `test_prototype.py` for Planner-only clarification authority, branch/legal coverage, delivery and updates. Keep throwaway demos outside package review gates. Use `test_dev_environment.py` and renderer checks for pinned `dev-environment` and `disposable-demo` delivery, checkout-based tooling, guide scope, developer-workflow acceptance and deployment boundaries. Treat these as static contracts.
 - **Native Codex loading.** Use the isolated [Team-Codex prompt check](integrations.md#team-codex-instructions) for the selected CLI. Cover separate homes, existing home text, home override, nested project instructions and truncation. Compare the assembled instructions and include a failed shadowing expectation. Record the exact CLI version and fixture context separately from the manifest pin and actual team adoption.
 
+## Team engine disposable verification
+
+The [production companion](integrations.md#team-engine-handoff) uses the approved team account, private record and exact manifest pin. Run the recipe below only in the separately authorized disposable Linux integration environment, as its non-root owner with working user systemd. The disposable environment itself owns the service, files and cleanup. No real team, profile, global default, package installation, linger change or existing engine is in scope. Missing prerequisites block the real check. Retain the actual failure and stop before smoke; do not substitute a shared daemon.
+
+Run Maker's focused fixtures with `python3 -B -m unittest discover -s references -p 'test_team_engine.py' -v`. The fake create/reuse/conflict and continuation cases and static setup/update assertions need no systemd or Docker. The Skill's recording installer fixture supplies offline failed-preflight evidence. Its stub logs are separate from the real checks below.
+
+### Provision and reuse
+
+In the authorized disposable environment, set `ENGINE_HELPER` to the Maker candidate's absolute `references/team_engine.py`. Set `SKILL` to the exact reviewed Skill candidate, `SKILL_HASHES` to its absolute frozen SHA-256 manifest, and choose one fresh stable `TEAM_KEY` for the disposable owner. This candidate-byte exception is only for maintainer verification before pinning. Use the same Skill bytes throughout; do not change the Maker manifest pin for this recipe. Use an operator-approved, private scratch location outside both source trees.
+
+```sh
+set -eu
+umask 077
+(cd "$SKILL" && sha256sum -c "$SKILL_HASHES")
+RUN=$(mktemp -d)
+printf '{}\n' > "$RUN/assignments.json"
+docker context show > "$RUN/default.before"
+python3 -B "$ENGINE_HELPER" propose --team "$TEAM_KEY" --private-network \
+  --assignments "$RUN/assignments.json" > "$RUN/create.json"
+python3 -B "$ENGINE_HELPER" apply --proposal "$RUN/create.json" \
+  --assignments "$RUN/assignments.json" > "$RUN/created.json"
+BINDING="$RUN/binding.json"
+python3 -B -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["engine"]))' "$RUN/created.json" > "$BINDING"
+python3 -B "$ENGINE_HELPER" propose --team "$TEAM_KEY" --reuse "$BINDING" \
+  --assignments "$RUN/assignments.json" > "$RUN/reuse.json"
+python3 -B "$ENGINE_HELPER" apply --proposal "$RUN/reuse.json" \
+  --assignments "$RUN/assignments.json" --expect "$BINDING" > "$RUN/reused.json"
+python3 -B "$ENGINE_HELPER" readback --proposal "$RUN/reuse.json" \
+  --assignments "$RUN/assignments.json" --expect "$BINDING" > "$RUN/engine-readback.json"
+docker context show > "$RUN/default.after"
+cmp "$RUN/default.before" "$RUN/default.after"
+```
+
+Expect create then explicit reuse with matching socket, daemon ID and actual builder, preserved CLI defaults and same team service. Inspect the proposal before apply within the disposable authorization. Record linger as observed. Run the [private network readback](integrations.md#private-network-readback) here with the same `$SKILL` and `$BINDING`. Save its actual exit and output. A failed proof stops the real package recipe.
+
+### Existing launcher switch
+
+Create an empty starter in the disposable workspace using the same installer. Seed a synthetic previous binding and local guide customization to exercise a binding switch without provisioning a second engine or starting a project.
+
+```sh
+PROJECT="$RUN/existing"
+mkdir "$PROJECT"
+python3 -B "$SKILL/scripts/install.py" --project "$PROJECT" --engine "$BINDING"
+python3 -B - "$PROJECT/dev" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+dev = Path(sys.argv[1])
+config = dev / "dev.json"
+data = json.loads(config.read_text())
+data["engine"] = {
+    "context": "synthetic-prior", "endpoint": "unix:///synthetic-prior/docker.sock",
+    "daemon_id": "synthetic-prior", "rootless": True, "builder": "synthetic-prior",
+}
+config.write_text(json.dumps(data, indent=2) + "\n")
+with (dev / "AGENTS.md").open("a") as guide:
+    guide.write("\nRetain this local guide note.\n")
+PYTHON
+python3 -B "$ENGINE_HELPER" launcher --project "$PROJECT" > "$RUN/launcher-before.json"
+cp -a "$PROJECT/dev" "$RUN/prior-dev"
+diff -r "$PROJECT/dev" "$RUN/prior-dev"
+python3 -B -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["before"]))' \
+  "$RUN/launcher-before.json" > "$RUN/approved-before.json"
+python3 -B "$ENGINE_HELPER" launcher --project "$PROJECT" > "$RUN/launcher-recheck.json"
+cmp "$RUN/launcher-before.json" "$RUN/launcher-recheck.json"
+python3 -B "$SKILL/scripts/install.py" --project "$PROJECT" --engine "$BINDING" --before "$RUN/approved-before.json"
+"$PROJECT/dev/dev.sh" preflight
+cmp "$SKILL/scripts/dev.sh" "$PROJECT/dev/dev.sh"
+cmp "$SKILL/scripts/dev-runner.py" "$PROJECT/dev/helpers/dev-runner.py"
+cmp "$SKILL/scripts/run-in-tools.sh" "$PROJECT/dev/helpers/run-in-tools.sh"
+python3 -B - "$PROJECT/dev" "$BINDING" "$RUN/prior-dev" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+dev, binding, prior = map(Path, sys.argv[1:])
+old, new = (json.loads((root / "dev.json").read_text()) for root in (prior, dev))
+assert old["engine"] != new["engine"] == json.loads(binding.read_text())
+assert {k: v for k, v in old.items() if k != "engine"} == {k: v for k, v in new.items() if k != "engine"}
+assert (dev / "AGENTS.md").read_bytes() == (prior / "AGENTS.md").read_bytes()
+for name in ("Dockerfile", "Dockerfile.dockerignore", "compose.yaml"):
+    assert (dev / name).read_bytes() == (prior / name).read_bytes()
+PYTHON
+python3 -B "$ENGINE_HELPER" launcher --project "$PROJECT" > "$RUN/launcher-after.json"
+(cd "$SKILL" && sha256sum -c "$SKILL_HASHES")
+```
+
+Expect successful staged publish and installed preflight, exact pinned script bytes, verified binding, and retained project adaptations. Failed staging leaves the prior install and companion pending. Prove that failure path with the reviewed recording installer fixture, not a second live recipe. If the launcher already matches the approved after-state, use installed readback without rewriting or replaying the old binding. Save the original logs and statuses for both scopes.
+
+Reuse `$BINDING` and the same Skill source for its `tests/smoke.md` preparations and named real `--docker`, `--update`, `--package` modes. The fixed package scenario owns the private namespace, route, host preview and cleanup proofs. An optional browser case requires the already prepared isolated fixture. After smoke, dispose of the authorized environment through its owner and keep verification logs. No global prune or removal of another engine or its data.
+
 ## Reviewer method and team routing
 
 - **Routing.** Upstream `sdlc-review` sends human decisions through `kanban_block` and defects through request-changes. The Maker Reviewer returns customer questions to Coder through `kanban_request_changes` without inventing a defect. Only Coder escalates unresolved decisions through Planner. Technical interruptions block and recover unfinished review with provenance. Preserve upstream method, lenses, baseline checks, preload, native guards, independent critical-invariant passes and exact-commit approval.

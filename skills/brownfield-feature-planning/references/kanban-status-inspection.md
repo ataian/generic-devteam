@@ -13,7 +13,7 @@ Trigger: handoff, completion, or blocker notification. Recheck current state. Th
 Inspect actual top-level and nested keys before reusing a schema. Omitted CLI JSON fields are unknown. Handle missing metadata by field:
 
 - Parent satisfaction: read each exact parent and require completion before relying on its gate.
-- Claim: inspect native state or available run status, end time, and provenance.
+- Claim: inspect native state or available run status, end time, and provenance. When the CLI projection is incomplete, reconcile the latest role, run end, and claim/binding events for the exact task before a transition. Stop if transition prerequisites remain unknown or conflict.
 - Comment ID: verify one exact-task entry matching author and distinctive posted body. Do not repeat a successful comment or transition to repair readback parsing.
 
 ### Conditional CLI extraction
@@ -72,6 +72,8 @@ if set(batch) != set(expected_task_ids):
    - Explicitly authorized bounded operator work: require the operator's own completed run, original ownership, and fulfilled result contract. Later coding/product review still applies.
 4. Read the board. Verify that only the intended immediate successor is ready/running and later descendants remain parent-gated. Leave advancement to the dispatcher.
 
+- Identify attachments by exact handoff commit on the existing card. Read back required new attachment bytes and compare with the handoff source. If authorized, repair missing evidence on that card without repeating a review transition.
+- Verify the actual candidate commit and diff before classifying a handoff as stale. Git author date alone is insufficient. Verify deployment separately.
 - Attribute checks to the actual implementer, operator, or independent reviewer. A Planner report does not establish Planner execution. A reviewer-supplied check closes only its gap with reviewer provenance. Preserve earlier reports as historical observations with their original executor and outcome.
 - Explicit final-state integrated run: keep the gate open until the required run is evidenced and assessed by the reviewer. Targeted tests cannot satisfy a required full run.
 - Otherwise, require reviewer assessment of valid prior results and reruns for changed inputs and their effects. Preserve unrelated resources when reporting leftover-resource caveats.
