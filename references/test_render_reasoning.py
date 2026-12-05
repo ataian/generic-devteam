@@ -1534,6 +1534,31 @@ class UpstreamLockTests(unittest.TestCase):
         self.assertIn("The upstream marketplace's nested plugin source uses `main`.", recipe)
         self.assertIn("Keep the complete Ponytail repository unchanged", recipe)
 
+    def test_plugin_delivery_requires_live_resolution_not_only_installed_files(self):
+        recipe = (ROOT / "references/integrations.md").read_text()
+        superpowers = recipe.split('<a id="superpowers"></a>', 1)[1].split('<a id="grill-me"></a>', 1)[0]
+        self.assertIn("**Resolution, not presence.**", superpowers)
+        self.assertIn('HERMES_HOME="<PLANNER_HOME>" python3 -B -c', superpowers)
+        self.assertIn("from hermes_cli.plugins_activation import activate_plugin_now", superpowers)
+        self.assertIn('ok = "superpowers:brainstorming" in live and not result.get("backend_error")', superpowers)
+        self.assertIn(
+            "the Desktop/dashboard backend hosts the former, the gateway the latter",
+            superpowers,
+        )
+        self.assertIn(
+            "Install plugins before their profile starts serving, and treat every later install the same way.",
+            superpowers,
+        )
+        self.assertIn("`skill_view` needs the qualified name — a bare skill name never resolves a plugin skill.", superpowers)
+        hindsight = recipe.split('<a id="hindsight"></a>', 1)[1]
+        self.assertIn("run the [resolution readback](#superpowers) for the role's home before reporting the adapter active", hindsight)
+        setup = (ROOT / "references/setup.md").read_text()
+        self.assertIn("Superpowers counts as delivered only once its skills resolve in the Planner's serving process", setup)
+        update = (ROOT / "references/update.md").read_text()
+        verify = update.split("## Required upstream companion update\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("**Plugin resolution after a re-pin.**", verify)
+        self.assertIn("Stored files and an `enabled` plugin are not resolution.", verify)
+
     def test_companion_update_covers_all_assets_before_completion(self):
         text = (ROOT / "references/update.md").read_text()
         self.assertIn("## Required upstream companion update\n", text)

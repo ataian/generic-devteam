@@ -232,6 +232,19 @@ Use it only after the companion backup, drift, shared-PM and scanner-approval ch
 If the installed interface cannot enforce the pin, stop that component without updating Hermes.
 
 - **Readback.** Check native registration and all original files. In the new Planner context, verify `using-superpowers/SKILL.md`, `references/hermes-tools.md` and profile-correct skill references.
+- **Resolution, not presence.** The process that serves a role's chats reads its plugin inventory once; a plugin installed afterwards registers no skill there, so `skill_view("superpowers:brainstorming")` answers `not found` while `hermes -p "$PLANNER" plugins info superpowers` reports `enabled`. Interactive Desktop chats and messaging sessions are different processes: the Desktop/dashboard backend hosts the former, the gateway the latter, and a nudge to one leaves the other without the skills. A throwaway CLI process that lists the skills proves the package, not the live role. Run the native activation route for the Planner home, which covers both, and accept only exit 0:
+
+  ```sh
+  HERMES_HOME="<PLANNER_HOME>" python3 -B -c 'import json, sys
+  from hermes_cli.plugins_activation import activate_plugin_now
+  result = activate_plugin_now("superpowers", in_process=False) or {}
+  live = [skill["name"] for skill in ((result.get("activation") or {}).get("live_now") or {}).get("skills") or ()]
+  ok = "superpowers:brainstorming" in live and not result.get("backend_error")
+  print(json.dumps({"skills": live, "gateway_reloaded": result.get("gateway_reloaded"), "restart_required": result.get("restart_required")}))
+  sys.exit(0 if ok else 1)'
+  ```
+
+  Any other status keeps the component `pending`: finish the activation, or let the owner restart the hosting process, before any Planner output depends on those skills. Without a discovered Desktop/dashboard backend an interactive role has no host to prove and stays pending; a messaging-only role accepts `gateway_reloaded: true` with `restart_required: false` instead. Install plugins before their profile starts serving, and treat every later install the same way. `skill_view` needs the qualified name — a bare skill name never resolves a plugin skill.
 - **Failure and recovery.** Preserve partial state and resolve missing paths or version conflicts without plugin path patches. Roll back only the own Planner registration through native deactivate/removal. Preserve foreign plugin and PM state.
 
 <a id="grill-me"></a>
@@ -354,7 +367,7 @@ hermes -p "$PROFILE" config get memory.provider
 ```
 
 - **Service and bank.** Use the confirmed existing service (`local_external`). Create or reuse only the explicitly authorized shared project bank. Reuse the existing own bank on resume. Preserve the service without provisioning an embedded server, upgrading or restarting it for the adapter pin. Read back native fields, `memory.provider=hindsight` and actual bank identity.
-- **Adapter.** The source shorthand selects the complete subtree at the pinned commit. Retain root `LICENSE` separately if omitted. Work within authorized profile-local integration and PM scope. Disclose and approve shared adapter/SDK dependency effects before admission or update. Per assigned role, verify original subtree bytes, source/commit, native registration and effective provider.
+- **Adapter.** The source shorthand selects the complete subtree at the pinned commit. Retain root `LICENSE` separately if omitted. Work within authorized profile-local integration and PM scope. Disclose and approve shared adapter/SDK dependency effects before admission or update. Per assigned role, verify original subtree bytes, source/commit, native registration and effective provider. Registration is boot-time: a plugin installed into a running role stays unloaded in the process that serves it, so run the [resolution readback](#superpowers) for the role's home before reporting the adapter active.
 - **Historical source evidence.** Adapter 1.2.3 required Hermes >=0.21.4, Python >=3.11, `hindsight-client>=0.10.1,<1` and `hindsight-embed>=0.10.1,<1`. Use the pinned adapter and its authorized dependency scope for delivery.
 - **Profile configuration.** The adapter reads `<Rollenhome>/hindsight/config.json`, then legacy shared config, then environment fallback. After native memory setup, use the file tool to merge the required nonsecret fields into the profile JSON. Preserve other entries, parse and read back. Use this native reader without adding a runtime or `memory.hindsight.*` YAML keys.
 
