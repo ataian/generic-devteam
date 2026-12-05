@@ -31,8 +31,8 @@ PINS = {
     },
     "dev-environment": {
         "repo": "https://github.com/ataian/dev-environment",
-        "revision": "889654e965d2848d9b3c025aed13b105387333e2",
-        "version": "0.3.0",
+        "revision": "e3c436b845e092cd28070dff27ae1fa5dad9d1b3",
+        "version": "0.3.1",
         "subpaths": [
             "SKILL.md",
             "references/install.md",

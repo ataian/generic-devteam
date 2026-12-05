@@ -286,7 +286,7 @@ class Engine:
             require(executable("docker-rootlesskit", optional=True) or executable("rootlesskit", optional=True),
                     "missing RootlessKit executable")
             if self.private_network:
-                tools += ["slirp4netns", "rootlessctl", "nsenter", "setpriv"]
+                tools += ["slirp4netns"]
         for tool in tools:
             executable(tool)
         user = pwd.getpwuid(self.uid).pw_name

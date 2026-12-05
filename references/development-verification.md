@@ -39,8 +39,7 @@ umask 077
 RUN=$(mktemp -d)
 printf '{}\n' > "$RUN/assignments.json"
 docker context show > "$RUN/default.before"
-python3 -B "$ENGINE_HELPER" propose --team "$TEAM_KEY" --private-network \
-  --assignments "$RUN/assignments.json" > "$RUN/create.json"
+python3 -B "$ENGINE_HELPER" propose --team "$TEAM_KEY" --assignments "$RUN/assignments.json" > "$RUN/create.json"
 python3 -B "$ENGINE_HELPER" apply --proposal "$RUN/create.json" \
   --assignments "$RUN/assignments.json" > "$RUN/created.json"
 BINDING="$RUN/binding.json"
@@ -55,7 +54,7 @@ docker context show > "$RUN/default.after"
 cmp "$RUN/default.before" "$RUN/default.after"
 ```
 
-Expect create then explicit reuse with matching socket, daemon ID and actual builder, preserved CLI defaults and same team service. Inspect the proposal before apply within the disposable authorization. Record linger as observed. Run the [private network readback](integrations.md#private-network-readback) here with the same `$SKILL` and `$BINDING`. Save its actual exit and output. A failed proof stops the real package recipe.
+Expect create then explicit reuse with matching socket, daemon ID and actual builder, preserved CLI defaults and same team service. Inspect the proposal before apply within the disposable authorization. Record linger as observed. The package test runs as the project owner against the bound engine; no namespace readback applies.
 
 ### Existing launcher switch
 

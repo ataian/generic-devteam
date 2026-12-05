@@ -138,7 +138,7 @@ Follow the CAC journal and backup steps. After drift checks, recheck native acti
 <a id="dev-environment"></a>
 ## dev-environment — Planner, Coder, Reviewer
 
-- **Source.** [ataian/dev-environment](https://github.com/ataian/dev-environment) at `889654e965d2848d9b3c025aed13b105387333e2`. Acquire `upstream_components.dev-environment.subpaths` from the named repository; never a branch tip, working copy or development path. Do not install `HERMES.md`, `.hermes/`, `docs/`, `.gitignore`, `tests/` or `references/development-verification.md`.
+- **Source.** [ataian/dev-environment](https://github.com/ataian/dev-environment) at `e3c436b845e092cd28070dff27ae1fa5dad9d1b3`. Acquire `upstream_components.dev-environment.subpaths` from the named repository; never a branch tip, working copy or development path. Do not install `HERMES.md`, `.hermes/`, `docs/`, `.gitignore`, `tests/` or `references/development-verification.md`.
 - **Deliver.** In each profile named by `targets`, check native names and all resolved skill candidates for collisions. After ownership, local-edit and approval checks, copy the selected files unchanged to `<ROLE_HOME>/skills/dev-environment/` with their repository-relative paths. Compare complete file sets and bytes with the pinned Git objects. Take modes from the pinned tree: `scripts/dev.sh` and `scripts/run-in-tools.sh` are `100755`; `SKILL.md`, `references/install.md`, `references/toolchain.md`, `scripts/dev-runner.py` and `scripts/install.py` are `100644`.
 - **Verify.** Read back one unambiguous native discovery entry, load `SKILL.md`, and resolve `references/install.md` and `references/toolchain.md` from it. A manifest row, successful copy or file hash alone is not a loading check; either unresolved reference leaves delivery incomplete. In the Planner profile this load is the environment-reference check; it does not replace the separate `grilling` and `domain-modeling` loads.
 - **Project use.** Setup delivers files only. At project installation the authorized setup operator applies the installer to the actual project root; ordinary team setup does not build the project or start services. Team-Codex reaches the generated project guide through the checkout; no second Codex skill installation.
@@ -150,7 +150,7 @@ Follow the CAC journal and backup steps. After drift checks, recheck native acti
 
 The confirmed operator runs the Maker helper as the account that owns the launcher, writable checkouts and project cache. Use the same stable team key on resume. Resolve other team assignments from verified private records. Compare key, endpoint, daemon ID, Context, builder and dedicated data root. Stop for missing ownership or ambiguous assignment. Export a private JSON object mapping **other** team keys to their five-field bindings as `$ASSIGNMENTS`. Use `{}` only after verifying no other assignment exists. Refresh and compare it with the approved inventory before each apply. Keep these records and outputs outside each project and skill tree.
 
-Before approval, run the read-only proposal with absolute paths under the existing private record area. The examples use `$ENGINE_HELPER` for the reviewed Maker `references/team_engine.py`. Use the first command for create or the second for explicit reuse. `$SELECTED` is the inspected five-field binding for the team's dedicated service. Reuse verifies the actual names and never reconfigures its networking. Add `--private-network` to a **create** proposal only when explicitly selected for package tests. Missing private capability leaves ordinary workflows available.
+Before approval, run the read-only proposal with absolute paths under the existing private record area. The examples use `$ENGINE_HELPER` for the reviewed Maker `references/team_engine.py`. Use the first command for create or the second for explicit reuse. `$SELECTED` is the inspected five-field binding for the team's dedicated service. Reuse verifies the actual names and never reconfigures its networking. Add `--private-network` to a **create** proposal only when the team explicitly wants an engine that publishes nothing on the host; package tests do not need it.
 
 ```sh
 umask 077
@@ -173,29 +173,7 @@ Stop the sequence on any failed command. Confirm the dedicated service, live dae
 
 ### Private network readback
 
-For an explicitly requested private capability, use the verified binding and the pinned Skill runner's package namespace check before recording the opt-in complete. An ordinary engine needs only the engine readback above. Use the actual pinned runner at `$SKILL/scripts/dev-runner.py`:
-
-```sh
-python3 -B - "$SKILL/scripts/dev-runner.py" "$BINDING" <<'PYTHON'
-from contextlib import ExitStack
-import json
-from pathlib import Path
-import runpy
-import sys
-
-runner = runpy.run_path(sys.argv[1])
-binding = json.loads(Path(sys.argv[2]).read_text())
-with ExitStack() as stack:
-    engine = runner["Engine"](binding)
-    prefix, fds = runner["private_namespace"](engine, stack)
-    runner["output"](prefix + ["setpriv", "--bounding-set=-all", "--inh-caps=-all",
-                               "--ambient-caps=-all", "--no-new-privs", "--", "true"],
-                     pass_fds=fds, timeout=10)
-print("Private RootlessKit namespace and privilege drop verified")
-PYTHON
-```
-
-Record the exact runner revision and result beside the engine evidence. This reads the owner-bound RootlessKit API and process tree, verifies attached private user and network namespaces and matches the Docker ID from inside. It starts no workload. Failure leaves the requested capability pending and blocks the package fixture. Ordinary team workflows and reuse require no private mode retrofit.
+The package test runs as the project owner against the bound engine and needs no namespace readback. Ordinary team workflows and reuse need no private mode.
 
 ### Project launcher handoff
 
