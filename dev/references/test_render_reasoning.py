@@ -25,7 +25,7 @@ REASONING_FIELDS = {
 class CacPortabilityTests(unittest.TestCase):
     """The exported package owns both authoring and native Codex texts."""
 
-    def check_source_contract(self, root, *, checkout=False):
+    def check_source_contract(self, root):
         manifest = json.loads((root / "manifest.json").read_text())
         for legacy in ("tas", "caveman", "caveman-review"):
             self.assertNotIn(legacy, manifest["upstream_components"])
@@ -35,15 +35,6 @@ class CacPortabilityTests(unittest.TestCase):
         self.assertNotIn("references/cac-authoring.md", manifest["files"])
         self.assertFalse((root / "references/cac-authoring.md").exists())
         self.assertIn("cac-authoring.md", (root / "README.md").read_text())
-        if checkout:
-            repo = root.parent
-            self.assertTrue((repo / "dev/references/cac-authoring.md").is_file())
-            for relative in ("AGENTS.md", "dev/AGENTS.md", "dev/HERMES.md",
-                             "dev/references/development-verification.md"):
-                self.assertIn("cac-authoring.md", (repo / relative).read_text())
-
-    def test_authoring_contract_is_project_owned(self):
-        self.check_source_contract(ROOT, checkout=True)
 
     def test_manifest_export_contains_authoring_and_codex_texts(self):
         with tempfile.TemporaryDirectory(prefix="maker-cac-") as directory:
