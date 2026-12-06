@@ -29,13 +29,6 @@ def read(name):
     return (ROOT / name).read_text()
 
 
-def section(text, start, end):
-    """Return the text between two exact markers, excluding both."""
-    assert start in text, start
-    assert end in text, end
-    return text.split(start, 1)[1].split(end, 1)[0]
-
-
 class PinnedEnvironmentDeliveryTests(unittest.TestCase):
     """Written state only; native loading and runtime remain separate evidence."""
 
