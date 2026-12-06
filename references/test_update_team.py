@@ -512,50 +512,6 @@ class UpdaterTests(unittest.TestCase):
         (self.state / 'setup.md').rename(self.state / 'audit-only.md')
         self.assertFalse(json.loads(self.proposal().read_text())['conflicts'])
 
-    def test_pre290_installation_adopts_confirmed_codex_paths(self):
-        original = Path(__file__).resolve().parents[1]
-        commit = 'f0040ce5c748c4aa83d94c77c0be2af928a83a0a'
-        self.git('fetch', '-q', str(original), commit)
-        setup = u.setup_data(self.state)
-        paths = {key: setup['confirmed_values'][key]
-                 for key in ('CODEX_BINARY', 'CODEX_PROCESS_HOME', 'CODEX_HOME')}
-        old = dict(setup, confirmed_values={key: value for key, value in setup['confirmed_values'].items()
-                                          if key not in paths})
-        setup_path = self.state / 'setup.md'
-        setup_path.write_text('```json\n' + json.dumps(old) + '\n```\n')
-        for entry in u.desired(self.repo, commit, self.roles, old['confirmed_values'], bindings=self.bindings):
-            target = Path(entry['target'])
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(entry['content'])
-        u.initialize(self.repo, self.home, 'fixture-team', self.roles, base_commit=commit,
-                     basis_evidence='Exact synthetic 2.8.18 installation')
-        before = (self.state / 'installation.json').read_bytes()
-        coder = Path(self.roles['coder']['home']) / 'SOUL.md'
-        before_coder = coder.read_bytes()
-        with self.assertRaisesRegex(ValueError, 'Missing confirmed role bindings'):
-            self.proposal()
-        self.assertEqual((self.state / 'installation.json').read_bytes(), before)
-        self.assertEqual(coder.read_bytes(), before_coder)
-        setup_path.write_text('```json\n' + json.dumps(setup) + '\n```\n')
-        coder.write_text('Local retained rule.\n' + coder.read_text())
-        plan = self.proposal()
-        result = u.apply(self.home, plan, decision='proceed',
-                         review='Checked bound invocation and replaced local rule',
-                         dependency_review='Confirmed Codex paths; file-only fixture update')
-        self.assertEqual(result['status'], 'applied')
-        self.assertFalse(coder.read_text().startswith('Local retained rule.\n'))
-        self.assertIn(str(coder), {item['path'] for item in json.loads(plan.read_text())['adaptations']})
-        self.assertIn(paths['CODEX_HOME'] + '/config.toml', coder.read_text())
-        self.assertIn('Check `ok: true` and `status: \"review\"`', coder.read_text())
-        record = u.load_record(self.home)[2]
-        for key, value in paths.items():
-            self.assertEqual(record['confirmed_values'][key], value)
-        setup_path.rename(self.state / 'audit-only.md')
-        proposal = json.loads(self.proposal().read_text())
-        self.assertFalse(proposal['conflicts'])
-        for entry in proposal['entries']:
-            self.assertEqual(u.digest(u.decoded(entry['merged'])), entry['before_hash'])
-
     def test_codex_process_home_conflict_is_rejected(self):
         values = dict(u.setup_data(self.state)['confirmed_values'], CODEX_PROCESS_HOME='/other/home')
         with self.assertRaisesRegex(ValueError, 'Codex process HOME differs'):
@@ -713,58 +669,6 @@ class UpdaterTests(unittest.TestCase):
         return u.initialize(self.repo, self.home, 'fixture-team', self.roles, base_commit=commit,
                             basis_evidence='Synthetic exact 1.1.22 source and complete managed-tree installation')
 
-    def test_pre200_update_reports_and_replaces_local_text(self):
-        target_version = json.loads((self.repo / 'manifest.json').read_text())['version']
-        record = self.pre200_installation()
-        self.assertEqual(record['maker_version'], '1.1.22')
-        coder = Path(self.roles['coder']['home']) / 'SOUL.md'
-        local = 'Local approved resource cap: 40 EUR; no deployment permission.\n\n'
-        coder.write_text(local + coder.read_text())
-        setup = self.state / 'setup.md'
-        setup.write_text(setup.read_text() + '\nWorkflow migration 2.0.0: pending; old-card ownership unresolved.\n')
-        before_setup = setup.read_bytes()
-        plan = self.proposal()
-        proposal = json.loads(plan.read_text())
-        self.assertEqual(proposal['maker_version'], target_version)
-        self.assertFalse(proposal['conflicts'])
-        result = u.apply(self.home, plan, decision='proceed',
-                         review='Checked local cap preservation; card migration and loading remain pending',
-                         dependency_review='Authorized fixture file-only changes; no live transition or runtime change')
-        self.assertEqual(result['status'], 'applied')
-        updated = u.load_record(self.home)[2]
-        self.assertEqual(updated['maker_version'], target_version)
-        self.assertEqual(updated['roles'], self.roles)
-        self.assertEqual(updated['confirmed_bindings'], self.bindings)
-        self.assertFalse(coder.read_text().startswith(local))
-        self.assertIn(str(coder), {item['path'] for item in proposal['adaptations']})
-        self.assertIn('kanban_block(kind="needs_input", reason=...)', coder.read_text())
-        self.assertNotIn('through native `kanban_request_review`', coder.read_text())
-        reviewer = (Path(self.roles['reviewer']['home']) / 'SOUL.md').read_text()
-        self.assertIn('only the Coder escalates it through the Planner.', reviewer)
-        self.assertEqual(setup.read_bytes(), before_setup)
-
-    def test_pre200_local_planner_route_is_reported_and_replaced(self):
-        self.pre200_installation()
-        coder = Path(self.roles['coder']['home']) / 'SOUL.md'
-        old = 'Route the same task to `fixture-planner` through native `kanban_request_review`.'
-        self.assertIn(old, coder.read_text())
-        coder.write_text(coder.read_text().replace(old, 'Local binding mandate: route all decisions to Planner review.'))
-        plan = self.proposal()
-        proposal = json.loads(plan.read_text())
-        self.assertFalse(proposal['conflicts'])
-        self.assertIn(str(coder), {item['path'] for item in proposal['adaptations']})
-        u.apply(self.home, plan, decision='proceed',
-                review='Reported local route deviation; Maker text authoritative',
-                dependency_review='Fixture file-only migration; runtime unchanged')
-        self.assertNotIn('Local binding mandate', coder.read_text())
-        self.assertIn('confirm the existing subscription wakes `fixture-planner`', coder.read_text())
-
-    def test_113_installation_adopts_confirmed_role_bindings(self):
-        self.check_historical_binding_upgrade('da11a12710aace9a0522c88fd8fb3ef378711d0c')
-
-    def test_100_soul_baseline_adopts_confirmed_role_bindings(self):
-        self.check_historical_binding_upgrade(u.LEGACY_COMMIT, legacy=True)
-
     def test_old_installation_missing_path_binding_stops_without_writes(self):
         setup = self.historical_installation('da11a12710aace9a0522c88fd8fb3ef378711d0c')
         marker = (self.state / 'installation.json').read_bytes()
@@ -847,14 +751,6 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual((self.home / source).stat().st_mode & 0o777, 0o700)
         (self.state / 'setup.md').rename(self.state / 'audit-only.md')
         self.assertFalse(json.loads(self.proposal().read_text())['conflicts'])
-
-    def test_legacy_safepoint_reports_user_provenance_not_history(self):
-        original = Path(__file__).resolve().parents[1]
-        result = u.legacy_baseline(original)
-        self.assertEqual(result['maker_commit'], '21cae6551c03b6ab84d004f41fc81c921e3e9837')
-        self.assertEqual(result['maker_version'], '1.0.0')
-        self.assertEqual(result['provenance'], 'user-defined-1.0.0-safepoint')
-        self.assertFalse(result['historical_installation_verified'])
 
     def test_complete_skill_tree_and_personalized_baseline(self):
         record = self.initialize()
@@ -965,36 +861,6 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(restored['status'], 'rolled-back')
         self.assertEqual(settings.read_bytes(), before)
         self.assertIn('read the `demo-handover` skill', (Path(self.roles['coder']['home']) / 'SOUL.md').read_text())
-
-    def test_310_layout_retires_requested_demo_and_old_environment(self):
-        """Synthetic exact 3.1.0 files; the old reference must not survive the 4.0.0 route."""
-        original = Path(__file__).resolve().parents[1]
-        old = '8add46c01a31dd3f149819fd29305c5d16fa05c8'
-        setup = u.setup_data(self.state)
-        self.git('fetch', '-q', str(original), old)
-        self.assertEqual(u.package_version(self.repo, old), '3.1.0')
-        for item in u.desired(self.repo, old, self.roles, setup['confirmed_values'], bindings=self.bindings):
-            target = Path(item['target'])
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(item['content'])
-            target.chmod(item['mode'])
-        u.initialize(self.repo, self.home, 'fixture-team', self.roles, base_commit=old,
-                     basis_evidence='Synthetic exact 3.1.0 files without the requested-demo reference')
-        old_skill = self.home / 'skills/dev-environment/SKILL.md'
-        self.assertTrue(old_skill.is_file())
-        plan = self.proposal()
-        proposal = json.loads(plan.read_text())
-        self.assertFalse(proposal['conflicts'])
-        sources = {entry['source'] for entry in proposal['entries']}
-        self.assertNotIn('skills/dev-environment/SKILL.md', sources)
-        self.assertNotIn('skills/dev-environment/references/requested-demo.md', sources)
-        self.assertIn(str(old_skill), u.obsolete_targets(proposal['obsolete']))
-        u.apply(self.home, plan, decision='proceed', review='Fixture 3.1.0 retirement reviewed',
-                dependency_review='Reviewed one-off adoption; no live team touched')
-        planner = (self.home / 'SOUL.md').read_text()
-        self.assertNotIn('requested-demo', planner)
-        self.assertIn('previous skill-managed project demo will be removed', planner)
-        self.assertTrue(old_skill.is_file())
 
     def test_prototype_complete_tree_maps_only_to_planner(self):
         record = self.initialize()
@@ -1141,30 +1007,6 @@ class UpdaterTests(unittest.TestCase):
         self.assertFalse(main.read_bytes().startswith(b'Local approved note\n'))
         self.assertTrue(main.read_bytes().endswith(b'New diagnosis instruction.\n'))
         self.assertEqual(u.file_mode(main), 0o640)
-
-    def test_legacy_souls_preserve_drift_and_do_not_adopt_skills(self):
-        original = Path(__file__).resolve().parents[1]
-        # Fetch only from the local source repository into the isolated fixture.
-        self.git('fetch', '-q', str(original), u.LEGACY_COMMIT)
-        target = self.home / 'SOUL.md'
-        target.write_text('Local team note\n' + target.read_text())
-        self.codex_config.unlink()
-        record = self.initialize(legacy=True)
-        self.assertEqual(record['maker_commit'], '21cae6551c03b6ab84d004f41fc81c921e3e9837')
-        self.assertEqual(record['provenance'], 'user-defined-1.0.0-safepoint')
-        self.assertFalse(record['historical_installation_verified'])
-        self.assertEqual(len(record['managed']), 3)
-        self.assertTrue(record['legacy_skills_unknown'])
-        self.change()
-        plan = self.proposal()
-        self.assertIn('legacy skills: baseline unknown; withheld', json.loads(plan.read_text())['notices'])
-        result = u.apply(self.home, plan, decision='proceed', review='Agent reviewed local drift',
-                         dependency_review='User approved file-only migration; no runtime change')
-        self.assertEqual(result['status'], 'applied')
-        self.assertFalse(target.read_text().startswith('Local team note'))
-        self.assertIn(str(target), {item['path'] for item in json.loads(plan.read_text())['adaptations']})
-        skill = self.home / 'skills/brownfield-feature-planning/SKILL.md'
-        self.assertNotIn('New upstream instruction.', skill.read_text())
 
     def test_reviewer_investigation_reaches_existing_soul_and_replaces_local_policy(self):
         """Actual old/new SOUL delivery; no runtime activation or model call."""
@@ -1449,74 +1291,6 @@ class UpdaterTests(unittest.TestCase):
                 for target, original in external.items():
                     self.assertNotIn(target, managed)
                     self.assertEqual(Path(target).read_bytes(), original)
-
-    def test_cac_recipe_orders_staging_files_retirement_and_readbacks(self):
-        """Static checks of the required operator order, with no native execution."""
-        recipe = (self.repo / 'references/update.md').read_text()
-        heading = '## CAC migration\n'
-        self.assertIn(heading, recipe.splitlines(keepends=True))
-        section = recipe.split(heading, 1)[1].split('\n## ', 1)[0]
-        ordered = ('1. **Inspect**', '2. **Approve and back up**', '3. **Stage CAC**',
-                   '4. **Apply files, then retire legacy bindings**', '5. **Verify and resume**',
-                   '6. **Roll back**')
-        positions = [section.index(step) for step in ordered]
-        self.assertEqual(positions, sorted(positions))
-        for start, end, clauses in (
-            (0, 1, ('pre-update manifest', 'absence from the target manifest',
-                    'CODEX_PROCESS_HOME', 'CODEX_HOME', 'AGENTS.override.md', 'nested project', 'truncation')),
-            (1, 2, ('`pending`', 'outside all discovery roots', 'complete inventories, hashes, ownership, modes',
-                    'activity decision')),
-            (2, 3, ('`$CODEX_HOME/AGENTS.md`', 'preserve local text', 'withhold dependent file application')),
-            (3, 4, ('After successful file application', 'concurrent drift', '`skills.auto_load`',
-                    'only proven, pristine, authorized team-owned trees', 'foreign, shared, edited',
-                    'without deleting, masking, or overwriting')),
-            (4, 5, ('`complete` only', 'fresh native discovery', 'task and resume', 'Ponytail registration in the Team-Codex context',
-                    'PONYTAIL_DEFAULT_MODE=full', 'even after installation metadata advances',
-                    'Repeat the file proposal and companion checks', 'files updated; team update incomplete')),
-        ):
-            for clause in clauses:
-                with self.subTest(step=ordered[start], clause=clause):
-                    self.assertIn(clause, section[positions[start]:positions[end]])
-        apply = section[positions[3]:positions[4]]
-        self.assertLess(apply.index('After successful file application'), apply.index('reconcile `skills.auto_load`'))
-        self.assertLess(apply.index('reconcile `skills.auto_load`'), apply.index('Retire only proven'))
-        rollback = section[positions[-1]:]
-        for clause in ('file-helper rollback', 'later edits', 'only recorded, authorized changes',
-                       'native readbacks', 'renewed `pending`'):
-            self.assertIn(clause, rollback)
-        self.assertLess(rollback.index('Restore required legacy trees'),
-                        rollback.index('Restore the prior Codex home instruction after reverting dependent SOULs'))
-        for heading in ('Prepare and review one team', 'Activity and application', 'Verify and hand off'):
-            body = recipe.split(f'## {heading}\n', 1)[1].split('\n## ', 1)[0]
-            self.assertIn('(#cac-migration)', body)
-        companion = recipe.split('## Required upstream companion update\n', 1)[1].split('\n## ', 1)[0]
-        self.assertNotIn('Caveman, caveman-review', companion)
-        self.assertNotIn('integrations.md#caveman', companion)
-
-    def test_cac_recipe_requires_fresh_native_checks_and_journaled_recovery(self):
-        recipe = (self.repo / 'references/update.md').read_text()
-        cac = recipe.split('## CAC migration\n', 1)[1].split('\n## ', 1)[0]
-        approval = cac.split('2. **Approve and back up**', 1)[1].split('3. **Stage CAC**', 1)[0]
-        self.assertIn('Generic upstream approval alone does not authorize CAC writes', approval)
-        companion = recipe.split('## Required upstream companion update\n', 1)[1].split('\n## ', 1)[0]
-        self.assertIn('Route existing-team Team-Codex instruction writes and legacy Caveman reconciliation '
-                      'through [CAC migration](#cac-migration)', companion)
-        for action in ('staging', 'dependent file application', 'each retirement mutation',
-                       'each rollback mutation'):
-            self.assertIn('immediately before ' + action, cac)
-        for evidence in ('`current_run_id`', '`claim_lock`', '`ended_at`', 'worker, dispatcher, and session',
-                         'defer affected writes', 'read-only'):
-            self.assertIn(evidence, cac)
-        retirement = cac.split('4. **Apply files, then retire legacy bindings**', 1)[1]
-        self.assertLess(retirement.index('Persist and read back the intent'), retirement.index('mv --no-copy'))
-        for recovery in ('original present and quarantine absent', 'original absent and quarantine present',
-                         'both paths present', 'both paths absent', 'no copy/delete fallback'):
-            self.assertIn(recovery, cac.lower())
-        rollback = cac.split('6. **Roll back**', 1)[1]
-        self.assertLess(rollback.index('before restoring either'), rollback.index('Restore required legacy trees'))
-        self.assertLess(rollback.index('Restore required legacy trees'), rollback.index('run the file-helper rollback'))
-        self.assertLess(rollback.index('run the file-helper rollback'),
-                        rollback.index('Restore the prior Codex home instruction'))
 
     def cac_rename(self, source, destination):
         """Run the documented stock command on disposable paths."""

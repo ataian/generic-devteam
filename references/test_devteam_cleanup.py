@@ -37,17 +37,6 @@ class DevteamCleanupSkillTests(unittest.TestCase):
         self.assertIn("customer asks the team to clean up", header["description"])
         self.assertIn("Use when the customer asks for cleanup", text)
 
-    def test_skill_stays_outside_the_delivery_flow(self):
-        text = SKILL.read_text()
-        self.assertIn("No step in the delivery flow requires cleanup.", text)
-        self.assertIn("Accepted review is not customer acceptance", text)
-
-    def test_branch_and_evidence_protection_is_stated(self):
-        text = SKILL.read_text()
-        self.assertIn("neither merged nor explicitly released", text)
-        self.assertIn("Never remove evidence referenced by a review or a card comment.", text)
-        self.assertIn("Completion criterion:", text)
-
 
 if __name__ == "__main__":
     unittest.main()

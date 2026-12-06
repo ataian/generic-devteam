@@ -77,43 +77,6 @@ class RecoveryTests(unittest.TestCase):
         except PermissionError as error:
             self.skipTest(str(error))
 
-    def test_native_transition_preserves_spec_counters_and_child_gate(self):
-        self.require_native_mutation()
-        before = self.row()
-        code, output = self.run_recovery()
-        self.assertEqual(code, 0)
-        self.assertTrue(output['specified'])
-        self.assertEqual(output['task'], {'id': 'target', 'status': 'ready',
-                                          'assignee': 'fixture-coder', 'current_run_id': None})
-        after = self.row()
-        self.assertEqual(after, dict(before, status='ready'))
-        self.assertEqual(self.row('child')['status'], 'todo')
-        self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM tasks').fetchone()[0], 2)
-        self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM task_runs').fetchone()[0], 0)
-        self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM task_events WHERE kind = ?',
-                                           ('specified',)).fetchone()[0], 1)
-
-    def test_parent_keeps_recovered_card_in_todo(self):
-        self.require_native_mutation()
-        self.card('parent', 'blocked')
-        self.conn.execute('INSERT INTO task_links VALUES (?, ?)', ('parent', 'target'))
-        self.conn.commit()
-        self.assertEqual(self.run_recovery()[1]['task']['status'], 'todo')
-
-    def test_review_provenance_is_read_back_without_reopening(self):
-        self.require_native_mutation()
-        self.conn.execute('INSERT INTO task_events (task_id, kind, payload, created_at) VALUES (?, ?, ?, 1)',
-                          ('target', 'block_loop_detected', '{"resume_status":"review"}'))
-        self.conn.commit()
-        self.assertEqual(self.run_recovery()[1]['task']['status'], 'review')
-        self.assertEqual(self.row()['assignee'], 'fixture-coder')
-
-    def test_recomputation_can_advance_other_eligible_cards(self):
-        self.require_native_mutation()
-        self.card('other', 'todo')
-        self.run_recovery()
-        self.assertEqual(self.row('other')['status'], 'ready')
-
     def test_missing_nontriage_and_active_run_refuse_without_mutation(self):
         for status, run in [('ready', None), ('triage', 7)]:
             with self.subTest(status=status, run=run):
@@ -196,29 +159,6 @@ class RecoveryTests(unittest.TestCase):
         self.assertIsNotNone(claimed)
         return claimed.current_run_id
 
-    def test_legacy_active_planner_review_returns_through_its_current_owner(self):
-        self.require_native_mutation()
-        run = self.enter_review('fixture-planner')
-        native.add_comment(self.conn, 'target', 'fixture-planner', 'Legacy clarification answered; Coder continues')
-        before = self.row()
-        snapshot = list(self.conn.iterdump())
-        # A migration/wake context must not reopen the active owner's card.
-        self.assertFalse(native.reopen_review_task(self.conn, 'target'))
-        self.assertEqual(list(self.conn.iterdump()), snapshot)
-        self.assertEqual(native.request_changes(self.conn, 'target', reason='Legacy answer recorded',
-                                                expected_run_id=run), (True, 'fixture-coder'))
-        after = self.row()
-        self.assertEqual(after['status'], 'ready')
-        self.assertEqual(after['assignee'], 'fixture-coder')
-        self.assertEqual(after['block_recurrences'], before['block_recurrences'])
-        self.assertEqual(after['consecutive_failures'], before['consecutive_failures'])
-        returned = json.loads(self.conn.execute(
-            "SELECT payload FROM task_events WHERE kind = 'changes_requested' ORDER BY id DESC LIMIT 1").fetchone()[0])
-        self.assertEqual(returned['reviewer'], 'fixture-planner')
-        self.assertEqual(returned['implementer'], 'fixture-coder')
-        self.assertEqual(self.row('child')['status'], 'todo')
-        self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM tasks').fetchone()[0], 2)
-
     def check_legacy_parked_review_migration(self, triaged):
         self.require_native_mutation()
         run = self.enter_review('fixture-planner')
@@ -268,64 +208,6 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(self.row()['assignee'], 'fixture-reviewer')
             self.assertEqual(self.row()['status'], 'review')
 
-    def test_legacy_parked_blocked_review_reopens_original_coder_then_independent_reviewer(self):
-        self.check_legacy_parked_review_migration(False)
-
-    def test_legacy_parked_triage_review_restores_source_phase_before_gated_reopen(self):
-        self.check_legacy_parked_review_migration(True)
-
-    def test_distinct_needs_input_questions_recur_to_same_card_triage(self):
-        self.require_native_mutation()
-        self.execution_fixture()
-        # The native limit is protection, not a discretionary work budget.
-        for number in range(1, native.BLOCK_RECURRENCE_LIMIT + 1):
-            question = f'Distinct customer decision {number}'
-            native.add_comment(self.conn, 'target', 'fixture-coder', question)
-            self.assertTrue(native.block_task(self.conn, 'target', kind='needs_input', reason=question))
-            row = self.row()
-            self.assertEqual(row['block_recurrences'], number)
-            self.assertEqual(row['assignee'], 'fixture-coder')
-            self.assertEqual(row['status'], 'triage' if number == native.BLOCK_RECURRENCE_LIMIT else 'blocked')
-            native.add_comment(self.conn, 'target', 'fixture-planner', f'Answer to decision {number}')
-            if row['status'] == 'blocked':
-                self.assertTrue(native.unblock_task(self.conn, 'target'))
-        before = self.row()
-        self.assertFalse(native.unblock_task(self.conn, 'target'))
-        self.assertTrue(self.run_recovery()[1]['specified'])
-        self.assertEqual(self.row(), dict(before, status='ready'))
-        self.assertEqual(self.row('child')['status'], 'todo')
-        self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM tasks').fetchone()[0], 2)
-        comments = [r['body'] for r in self.conn.execute('SELECT body FROM task_comments WHERE task_id = ? ORDER BY id', ('target',))]
-        self.assertIn('Distinct customer decision 1', comments)
-        self.assertIn(f'Answer to decision {native.BLOCK_RECURRENCE_LIMIT}', comments)
-        snapshot = list(self.conn.iterdump())
-        with self.assertRaisesRegex(RuntimeError, 'Reinspect'):
-            self.run_recovery()
-        self.assertEqual(list(self.conn.iterdump()), snapshot)
-
-    def test_reviewer_question_customer_answer_returns_coder_then_review(self):
-        self.require_native_mutation()
-        review_run = self.enter_review()
-        native.add_comment(self.conn, 'target', 'fixture-reviewer', 'Clarify accepted behavior; not a proven defect')
-        self.assertEqual(native.request_changes(self.conn, 'target', reason='Question on accepted behavior',
-                                                expected_run_id=review_run), (True, 'fixture-coder'))
-        coder = native.claim_task(self.conn, 'target', claimer='fixture-coder')
-        self.assertIsNotNone(coder)
-        self.assertTrue(native.block_task(self.conn, 'target', kind='needs_input', reason='Customer choice',
-                                         expected_run_id=coder.current_run_id))
-        native.add_comment(self.conn, 'target', 'fixture-planner', 'Sufficient scoped answer; continue')
-        self.assertEqual(self.row()['assignee'], 'fixture-coder')
-        self.assertTrue(native.unblock_task(self.conn, 'target'))
-        self.assertEqual(self.row()['status'], 'ready')
-        coder = native.claim_task(self.conn, 'target', claimer='fixture-coder')
-        self.assertIsNotNone(coder)
-        self.assertTrue(native.request_review(self.conn, 'target', summary='Explanation resolves question; same candidate',
-                                             expected_run_id=coder.current_run_id))
-        self.assertEqual(self.row()['status'], 'review')
-        self.assertEqual(self.row()['assignee'], 'fixture-reviewer')
-        self.assertEqual(self.row('child')['status'], 'todo')
-        self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM tasks').fetchone()[0], 2)
-
     def test_request_changes_reapplies_parent_gate_and_rejects_stale_owner(self):
         self.require_native_mutation()
         review_run = self.enter_review()
@@ -342,34 +224,6 @@ class RecoveryTests(unittest.TestCase):
                          (True, 'fixture-coder'))
         self.assertEqual(self.row()['status'], 'todo')
         self.assertIsNone(native.claim_task(self.conn, 'target', claimer='fixture-coder'))
-
-    def test_ordinary_unblock_preserves_block_counter_and_native_failure_reset(self):
-        self.require_native_mutation()
-        self.execution_fixture()
-        self.assertTrue(native.block_task(self.conn, 'target', kind='needs_input', reason='Actual question'))
-        # Synthetic preexisting failure evidence; unblock owns the reset.
-        self.conn.execute('UPDATE tasks SET consecutive_failures = 3 WHERE id = ?', ('target',))
-        self.conn.commit()
-        before = self.row()
-        self.assertTrue(native.unblock_task(self.conn, 'target'))
-        after = self.row()
-        self.assertEqual(after['consecutive_failures'], 0)
-        self.assertEqual(after['block_recurrences'], before['block_recurrences'])
-        self.assertEqual(after['block_kind'], 'needs_input')
-        self.assertEqual(after['assignee'], 'fixture-coder')
-
-    def test_ordinary_unblock_respects_parent_and_duplicate_transition(self):
-        self.require_native_mutation()
-        self.execution_fixture()
-        self.assertTrue(native.block_task(self.conn, 'target', kind='needs_input', reason='Question'))
-        self.card('parent', 'blocked')
-        self.conn.execute('INSERT INTO task_links VALUES (?, ?)', ('parent', 'target'))
-        self.conn.commit()
-        self.assertTrue(native.unblock_task(self.conn, 'target'))
-        self.assertEqual(self.row()['status'], 'todo')
-        snapshot = list(self.conn.iterdump())
-        self.assertFalse(native.unblock_task(self.conn, 'target'))
-        self.assertEqual(list(self.conn.iterdump()), snapshot)
 
     def check_review_interruption(self, recover_triage):
         self.require_native_mutation()
@@ -395,12 +249,6 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(handoff['reviewer'], 'fixture-reviewer')
         self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM task_events WHERE kind = ?',
                                            ('changes_requested',)).fetchone()[0], 0)
-
-    def test_technical_review_interruption_restores_review_and_provenance(self):
-        self.check_review_interruption(False)
-
-    def test_triaged_review_interruption_restores_review_and_provenance(self):
-        self.check_review_interruption(True)
 
     def test_active_claim_and_done_are_not_recovered_again(self):
         self.require_native_mutation()

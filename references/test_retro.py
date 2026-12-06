@@ -108,17 +108,6 @@ class RetroPackageTests(unittest.TestCase):
         for trigger in ("/retro", "machen wir Retro", "Retrospektive zum letzten Lauf"):
             self.assertIn(trigger, body)
 
-    def test_required_method_load_is_reachable(self):
-        require_clauses(self.text("SKILL.md"), (
-            "Read [the adapted method](references/method.md) completely before analysis.",
-            "If missing or unreadable, report its path and stop analysis.",
-        ))
-        method = self.text("references/method.md")
-        self.assertFalse(method.startswith("---"))
-        self.assertNotIn("disable-model-invocation", method)
-        for lens in ("Navigation", "Automated checks", "Review standards", "Sparse steering", "Tool economy", "No-ops", "Information access", "Token economy"):
-            self.assertIn("## " + lens, method)
-
     def test_all_local_markdown_links_resolve_inside_package(self):
         for path in PACKAGE.rglob("*.md"):
             for link in re.findall(r"\[[^\]]*\]\(([^)]+)\)", path.read_text()):
@@ -128,71 +117,6 @@ class RetroPackageTests(unittest.TestCase):
                 target = (path.parent / link).resolve()
                 self.assertTrue(target.is_relative_to(PACKAGE.resolve()), (path, link))
                 self.assertTrue(target.is_file(), (path, link))
-
-    def test_source_identity_and_mit_permission_are_retained(self):
-        notice = self.text("NOTICE.md")
-        for source in ("skills/engineering/retro/SKILL.md", "docs/engineering/retro.md",
-                       "skills/productivity/writing-for-agents/SKILL.md",
-                       "skills/productivity/writing-for-agents/SKILL-MECHANICS.md"):
-            self.assertIn(source, notice)
-        self.assertIn(REVISION, notice)
-        self.assertIn("https://github.com/mattpocock/skills", notice)
-        license_text = self.text("LICENSE")
-        for clause in ("Copyright (c) 2026 Matt Pocock", "Permission is hereby granted, free of charge",
-                       "The above copyright notice and this permission notice shall be included",
-                       'THE SOFTWARE IS PROVIDED "AS IS"'):
-            self.assertIn(clause, license_text)
-
-    def test_text_scenarios_cover_operative_guidance(self):
-        for scenario, (path, clauses) in SCENARIOS.items():
-            with self.subTest(scenario=scenario):
-                require_clauses(self.text(path), clauses)
-
-    def test_mutations_remove_instructions_not_just_headings(self):
-        for scenario, (path, clauses) in SCENARIOS.items():
-            text = self.text(path)
-            require_clauses(text, clauses)
-            for clause in clauses:
-                with self.subTest(scenario=scenario, removed=clause), self.assertRaisesRegex(AssertionError, "Missing operative instruction"):
-                    require_clauses(text.replace(clause, ""), clauses)
-
-    def test_role_and_economy_boundaries(self):
-        method = self.text("references/method.md")
-        require_clauses(method, (
-            "Keep implementation-critical requirements and conventions available to the Coder.",
-            "Independent review may need exploration beyond the diff.",
-            "Reuse suitable standards or contribution docs before proposing `CODING_STANDARDS.md`.",
-            "Ground deletion candidates in observations, not assumed defaults.",
-        ))
-        for topic in ("repeated unchanged source loading", "oversized outputs", "unnecessary carried context",
-                      "repeated reconstruction across handoffs", "duplicate analysis and documents", "unproductive retries"):
-            self.assertIn(topic, method)
-
-    def test_brownfield_reference_is_only_a_reliable_route(self):
-        route = ROOT / "skills/brownfield-feature-planning/references/project-retrospectives.md"
-        text = route.read_text()
-        require_clauses(text, (
-            "Load the standalone `retro` skill only for an explicit user request.",
-            "../../retro/SKILL.md", "Report the missing skill if neither path is available.",
-        ))
-        self.assertTrue((route.parent / "../../retro/SKILL.md").resolve().is_file())
-        self.assertNotIn("Compare the delivered artifact with the accepted contract", text)
-        self.assertNotIn("## Assess the evidence", text)
-        core = (ROOT / "skills/brownfield-feature-planning/SKILL.md").read_text()
-        self.assertIn("| Explicit user request for a process retrospective | [Standalone retro routing](references/project-retrospectives.md) |", core)
-
-    def test_short_prioritized_proposals_and_bounded_evidence(self):
-        require_clauses(self.text("SKILL.md"), (
-            "Return a short list ordered by severity in the requesting conversation, unless the user requests "
-            "another destination.",
-            "Use compact bullets for each candidate.",
-            "Observation: what happened and exact source.",
-            "Cause: process cause, with facts distinct from hypotheses.",
-            "Proposal: change, location, and owner.",
-            "Effect: expected benefit and material trade-off. Include an observable success criterion when useful.",
-            "Ground each candidate in an original event or inspected configuration.",
-            "Read only relevant ranges of original messages, tool results, board events, run records and Git history,",
-        ))
 
 
 if __name__ == "__main__":

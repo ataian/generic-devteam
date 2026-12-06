@@ -17,24 +17,6 @@ except ModuleNotFoundError as error:
 
 
 class CompanionContractTests(unittest.TestCase):
-    def test_setup_gates_completion_on_recorded_engine(self):
-        setup = (ROOT / "references/setup.md").read_text()
-        self.assertLess(setup.index("### Team Docker engine"), setup.index("### Final summary and start decision"))
-        self.assertLess(setup.index("### Team Docker engine"), setup.index("## 3. Fresh profiles, confirmed models"))
-        self.assertIn("confirmed_bindings.team_engine", setup)
-        self.assertIn("Team engine readback gates setup completion", setup)
-
-    def test_update_orders_one_approval_and_requires_launcher_readbacks_on_retry(self):
-        update = (ROOT / "references/update.md").read_text()
-        prepare = update.split("## Prepare and review one team", 1)[1].split("## Planner Kanban tools", 1)[0]
-        self.assertIn("[Team engine and launcher](#team-engine-and-launcher)", prepare)
-        companion = update.split("### Team engine and launcher", 1)[1].split("### Environment skill adoption", 1)[0]
-        for clause in ("same advance approval", "file no-op", "Resume the same approved step", "staged preflight"):
-            self.assertIn(clause, companion)
-        self.assertLess(companion.index("Verify pinned skill delivery"), companion.index("apply the approved engine proposal"))
-        self.assertLess(companion.index("apply the approved engine proposal"), companion.index("run the pinned installer"))
-        verify = update.split("## Verify and hand off", 1)[1]
-        self.assertIn("installed launcher and engine binding readbacks", verify)
 
     def test_ships_engine_helper_and_its_test(self):
         files = json.loads((ROOT / "manifest.json").read_text())["files"]

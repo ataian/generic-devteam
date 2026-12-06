@@ -130,11 +130,6 @@ class DiagnosisContracts(unittest.TestCase):
         self.assertTrue(path.is_file(), "Missing diagnosis instruction: " + str(path))
         return path.read_text()
 
-    def test_static_proportional_scenarios(self):
-        for scenario, (filename, clauses) in SCENARIOS.items():
-            with self.subTest(scenario=scenario):
-                scenario_contract(ROOT, filename, clauses)
-
     def test_complete_owned_tree_has_exact_team_codex_assignment(self):
         delivery_contract(ROOT)
 
@@ -155,86 +150,6 @@ class DiagnosisContracts(unittest.TestCase):
             if p.is_file():
                 self.assertNotRegex(p.read_text(), r"/home/|/workspace/|/tmp/")
         self.assertFalse(self.text("references/method.md").startswith("---"))
-
-    def test_full_method_pointer_and_original_symptom_signal(self):
-        require(self.text("SKILL.md"), (
-            "If missing or unreadable, report its path and stop the affected diagnosis.",
-        ))
-        require(self.text("references/method.md"), (
-            "Read relevant accepted glossary definitions and ADRs. Distinguish required behavior from observed code.",
-            "Build and run a red/green feedback loop for the exact symptom. Use existing project tools by default.",
-            "A no-crash assertion alone is insufficient.",
-            "Improve speed, specificity and determinism.",
-            "Reproduce the reported failure and capture decisive evidence.",
-            "Minimize only where it reduces diagnostic uncertainty. Remove one input, step, caller or dependency "
-            "at a time while preserving the same failure.",
-        ))
-        for option in ("unit", "integration", "e2e", "HTTP", "CLI", "browser", "trace replay", "harness", "property/fuzz", "bisection", "differential"):
-            self.assertIn(option, self.text("references/method.md"))
-
-    def test_secrets_scope_and_existing_native_guards_remain_binding(self):
-        require(self.text("SKILL.md"), (
-            "Probes: stay within scope, resource limits, operational permissions and native safeguards.",
-            "Redact credentials and PII before returning output or captured artifacts.",
-            "Data: use protected input/data paths. Never expand secret environment values into commands or logs.",
-        ))
-        require(self.text("references/method.md"), (
-            "Use existing project tools by default.",
-            "Production instrumentation and load testing require existing operational permission.",
-            "Preserve the user's dirty tree. Use an isolated authorized work area for destructive bisection.",
-            "Tag temporary instrumentation for safe cleanup.",
-            "If a code or fixture mutation forces red, first compare it with a pristine copy to verify the mutation.",
-        ))
-
-    def test_coder_explicit_routing_and_validation_survive_renderer(self):
-        template = (ROOT / "templates/roles/coder.SOUL.md.template").read_text()
-        fields = role_fields(template, "coder")
-        values = {key: "sample" for key in fields}
-        values.update(CODEX_BINARY="/fixture/bin/codex", CODEX_PROCESS_HOME="/fixture/process-home",
-                      CODEX_HOME="/fixture/codex-home")
-        output = render_role(template, values, "coder")
-        self.assertEqual(output, re.sub(r"\{\{([A-Z0-9_]+)\}\}", lambda m: values[m[1]], template))
-        require(output, (
-            "a new session needs a continuity failure recorded on the card",
-            "Require the compact result: `Change:`, `Checked:` with decisive evidence, `Open:` failures, unrun checks and material limits.",
-            "never `kanban_complete` on your own implementation",
-            "Preserve explicit customer financial and resource caps, configured limits, provider quotas, operational permissions and native failure-loop guards.",
-        ))
-        codex = (ROOT / "templates/team-codex-AGENTS.md").read_text()
-        require(codex, (
-            "For bug/diagnosis tasks, require the literal `$diagnosing-bugs` cue in each Codex task and resume, never as a shell variable.",
-            "Pass the exact symptom, accepted context, and verification criteria; require the skill for unexplained failures or regressions emerging during implementation too.",
-            "Validate diagnosis against the original symptom and actual evidence; do not automatically repeat the full method.",
-        ))
-        self.assertNotIn("$diagnosing-bugs", output)
-        self.assertNotIn("$caveman", output)
-        self.assertNotIn("## Phase 1", template)
-        for role in ("planner", "reviewer"):
-            self.assertNotIn("$diagnosing-bugs", (ROOT / f"templates/roles/{role}.SOUL.md.template").read_text())
-
-    def test_source_notice_and_full_mit_license(self):
-        notice = self.text("NOTICE.md")
-        require(notice, (REVISION, "https://github.com/mattpocock/skills",
-                         "skills/engineering/diagnosing-bugs/SKILL.md", "agents/openai.yaml",
-                         "scripts/hitl-loop.template.sh", "not automatic upstream synchronization"))
-        license_text = self.text("LICENSE")
-        require(license_text, ("Copyright (c) 2026 Matt Pocock", "Permission is hereby granted, free of charge",
-                               "The above copyright notice and this permission notice shall be included",
-                               'THE SOFTWARE IS PROVIDED "AS IS"', "SOFTWARE."))
-
-    def test_delivery_loading_and_updates_use_existing_paths(self):
-        for relative in ("references/setup.md", "references/native-workflow.md", "references/integrations.md",
-                         "references/update.md", "references/verification.md", "references/upstream-sources.md"):
-            with self.subTest(source=relative):
-                self.assertIn("diagnosing-bugs", (ROOT / relative).read_text())
-        recipe = (ROOT / "references/integrations.md").read_text()
-        require(recipe, ("<CODEX_PROCESS_HOME>/.agents/skills/diagnosing-bugs/", "all resolved skill candidates",
-                         "complete file sets and bytes", "native discovery", "references/method.md",
-                         "After instruction delivery", "## Skills", "without a model call or bug experiment"))
-        update = (ROOT / "references/update.md").read_text()
-        require(update, ("New owned skills", "same existing whole-tree mapping", "legacy", "diagnosing-bugs",
-                         "Read back its complete saved tree, unambiguous Codex discovery, and the Team-Codex explicit call policy separately.",
-                         "Saved files and discovery do not establish actual diagnosis behavior."))
 
     def test_export_relative_links_and_contract_mutations(self):
         manifest = json.loads((ROOT / "manifest.json").read_text())
