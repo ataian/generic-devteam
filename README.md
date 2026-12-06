@@ -128,7 +128,7 @@ It writes small throwaway HTML aids itself in its planning `docs/` beside the pl
 These aids use no Coder/Codex pipeline, tickets, automated tests, independent review, extra approval rounds, or mandatory commits/branches/reports.
 Open and use the aid directly; carry the learned decision into planning. Later product work retains its normal gates.
 Broad mechanical changes use conditional Expand–Migrate–Contract planning with working, verified intermediate states and existing native dependency/review gates.
-These are bounded adaptations of Matt Pocock's `to-spec` and `to-tickets`, not installations of either skill or a new tracker/approval workflow.
+The planning guidance adapts parts of Matt Pocock's `to-spec` and `to-tickets` within the existing tracker and approval workflow. Setup installs neither skill.
 Team-Codex receives the owned [diagnosing-bugs](skills/diagnosing-bugs/README.md) adaptation; Team-Codex explicitly invokes it and validates original evidence without repeating full diagnosis.
 Concrete symptom/cause evidence and an exact reproducible check preserve the direct-fix path for clear bugs.
 Unclear or competing causes, intermittent/state-dependent failures, performance isolation, or an unresolved/recurring apparent fix trigger the full method, including regressions emerging during ordinary implementation.
@@ -157,16 +157,17 @@ protokollierte eigene Objekte/Einträge; Datenlöschung braucht eine eigene Frei
 To request a file update, ask: “Check the Maker for changes and apply them to my local teams.”
 Read [Team updates](references/update.md) before changing any team files.
 The updater uses existing setup values, per-team installation evidence, and pristine personalized baselines.
-Before replacing a locally edited managed SOUL or skill, the proposal identifies its path and installed Maker version for approval. Unknown ownership or a missing managed target blocks application.
-It requires semantic review and an explicit activity decision before application.
-It retains backups and provides a guarded rollback.
+One private plan reports local paragraph candidates, potential losses with both texts, and the installed Maker version for each affected target. It also lists foreign skills and leaves them untouched.
+Review the proposal once. Pass only operator-approved project- or team-specific additions to `apply` with repeated `--absorb 'TARGET#ID'` flags as needed. All other text comes from the new Maker output.
+Resolve unknown ownership before replacement. Missing managed targets or drift block application. Semantic review and an explicit activity decision remain required.
+The updater reports absorbed IDs and the original Maker version, retains backups, and provides guarded rollback.
 The file helper does not install runtime components, stop workers, or restart sessions.
 The mandatory prose companion path compares all assigned upstream assets on every update, even at the same Maker version.
 Restore missing selected Reviewer analysis assets and bindings through that approved path, including previously retired assets and already-current installation metadata.
 Any full plugin update and any CBM/Graphify runtime or Team-Codex CLI change requires advance explicit approval of actual targets, versions and shared effects.
 Pins do not grant that permission; deferred required companion work leaves the team update incomplete.
 For the incompatible `2.0.0` routing change, use [Workflow migration](references/update.md#workflow-migration-200) before applying authority changes.
-Settle active old-contract work, distinguish an active Planner review return from parked-card recovery, and preserve same-card history and unrelated local adaptations.
+Settle active old-contract work, distinguish an active Planner review return from parked-card recovery, and preserve same-card history and unrelated local customizations.
 Verify subsequent-context loading separately from saved files; a clean merge or newer package version does not prove migration completion.
 Report skipped and failed teams separately.
 

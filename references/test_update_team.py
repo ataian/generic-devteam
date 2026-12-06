@@ -280,14 +280,18 @@ class UpdaterTests(unittest.TestCase):
     def proposal(self):
         return u.prepare(self.repo, self.home, 'HEAD')
 
-    def test_keep_plan_apply_and_followup(self):
-        self.initialize()
-        targets = [self.home / 'skills/brownfield-feature-planning/SKILL.md', self.home / 'SOUL.md']
-        self.change()
-        local = {}
-        for target in targets:
-            local[str(target)] = target.read_bytes() + b'\nLocal team rule.\n'
-            target.write_bytes(local[str(target)])
+    def test_absorb_plan_apply_and_followup(self):
+        record = self.initialize()
+        self.assertEqual(record['schema'], 1)
+        relative = 'skills/brownfield-feature-planning/SKILL.md'
+        skill, soul = self.home / relative, self.home / 'SOUL.md'
+        pristine = b'Alpha\r\n\r\n  Beta\r\n\r\nOmega\r\n'
+        (self.repo / relative).write_bytes(pristine)
+        self.commit('fixture update with stable paragraph anchors')
+        local = b'Head\r\n\r\nAlpha\r\n\r\nFirst\r\n\r\nSecond\r\n\r\n  Beta\r\n\r\nOmega\r\n\r\nTail\r\n'
+        skill.write_bytes(local)
+        soul_base = soul.read_bytes()
+        soul.write_bytes(soul_base + b'\nLocal team rule.\n')
 
         def cli(*args):
             result = subprocess.run([sys.executable, '-B', u.__file__, '--repo', str(self.repo), *args],
@@ -295,39 +299,61 @@ class UpdaterTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return json.loads(result.stdout)
 
-        first = cli('plan', '--home', str(self.home))
-        self.assertEqual(first.get('keep'), [])
-        self.assertEqual({a['path'] for a in first['adaptations']}, set(local))
-        second = cli('plan', '--home', str(self.home), '--keep', str(targets[0]), '--keep', str(targets[1]))
-        self.assertNotEqual(first['proposal'], second['proposal'])
-        proposal = json.loads(Path(second['proposal']).read_text())
-        self.assertEqual(proposal['keep'], sorted(local))
-        pristine = {}
-        for entry in proposal['entries']:
-            if entry['target'] in local:
-                self.assertEqual(u.decoded(entry['merged']), local[entry['target']])
-                pristine[entry['target']] = u.decoded(entry['new_base'])
-        inodes = {p: Path(p).stat().st_ino for p in local}
-        result = cli('apply', '--home', str(self.home), '--proposal', second['proposal'],
-                     '--activity-decision', 'proceed', '--semantic-review', 'Keep both local rules')
+        proposal = cli('plan', '--home', str(self.home))
+        self.assertEqual(proposal['schema'], 2)
+        self.assertEqual(skill.read_bytes(), local)
+        entry = next(e for e in proposal['entries'] if e['target'] == str(skill))
+        self.assertNotIn('installed_maker_version', entry)
+        self.assertEqual(u.decoded(entry['merged']), pristine)
+        self.assertEqual(entry['local_delta'], {'version': record['maker_version'], 'added': [
+            {'id': 1, 'text': 'Head', 'index': 0},
+            {'id': 2, 'text': 'First', 'index': 1},
+            {'id': 3, 'text': 'Second', 'index': 1},
+            {'id': 4, 'text': 'Tail', 'index': 3},
+        ], 'changed': []})
+        result = cli('apply', '--home', str(self.home), '--proposal', proposal['proposal'],
+                     '--activity-decision', 'proceed', '--semantic-review', 'Approved site rules',
+                     '--absorb', f'{skill}#4', '--absorb', f'{soul}#1',
+                     '--absorb', f'{skill}#3', '--absorb', f'{skill}#2')
+        self.assertEqual(list((self.state / 'proposals').iterdir()), [Path(proposal['proposal'])])
         journal = json.loads((Path(result['run']) / 'result.json').read_text())
-        self.assertEqual({f['target'] for f in journal['files'] if f['kept']}, set(local))
-        _, _, record = u.load_record(self.home)
-        self.assertNotIn('keep', record)
-        for entry in record['managed']:
-            p = entry['target']
-            if p in local:
-                self.assertEqual((Path(p).read_bytes(), Path(p).stat().st_ino), (local[p], inodes[p]))
-                self.assertEqual(entry['installed_hash'], u.digest(pristine[p]))
-                self.assertEqual((self.state / 'baselines' / entry['baseline']).read_bytes(), pristine[p])
-        following = cli('plan', '--home', str(self.home))
-        self.assertEqual(following['keep'], [])
-        self.assertEqual({a['path'] for a in following['adaptations']}, set(local))
+        self.assertEqual({f['target']: f['absorbed'] for f in journal['files'] if f['absorbed']},
+                         {str(skill): [2, 3, 4], str(soul): [1]})
+        self.assertEqual(result['absorbed'], {str(skill): [2, 3, 4], str(soul): [1]})
+        self.assertEqual(result['installed_maker_version'], record['maker_version'])
+        self.assertEqual(skill.read_bytes(), local.removeprefix(b'Head\r\n\r\n'))
+        self.assertEqual(soul.read_bytes(), soul_base + b'\nLocal team rule.\n')
+        updated = u.load_record(self.home)[2]
+        entry = next(e for e in updated['managed'] if e['target'] == str(skill))
+        self.assertEqual(entry['installed_hash'], u.digest(pristine))
+        self.assertEqual((self.state / 'baselines' / entry['baseline']).read_bytes(), pristine)
+        following = self.proposal()
+        u.apply(self.home, following, decision='proceed', review='Use Maker paragraphs')
+        self.assertEqual(skill.read_bytes(), pristine)
+        self.assertEqual(soul.read_bytes(), soul_base)
 
-    def test_keep_rejects_unmodified_target(self):
+    def test_absorb_rejects_unmodified_target(self):
         self.initialize()
-        with self.assertRaisesRegex(ValueError, 'adaptation'):
-            u.prepare(self.repo, self.home, keep=[str(self.home / 'SOUL.md')])
+        target = self.home / 'SOUL.md'
+        other = Path(self.roles['coder']['home']) / 'SOUL.md'
+        other.write_bytes(other.read_bytes() + b'\nCandidate for a different file.\n')
+        before = (self.state / 'installation.json').read_bytes(), target.read_bytes()
+        plan = self.proposal()
+        with patch.object(u, 'prepare', wraps=u.prepare) as prepare:
+            for token in (f'{target}#1', f'{other}#2', f'{other}#01', 'malformed'):
+                with self.subTest(token=token), self.assertRaisesRegex(ValueError, 'absorb'):
+                    u.apply(self.home, plan, 'proceed', 'checked', absorb=[token])
+            prepare.assert_not_called()
+        inspected = json.loads(plan.read_text())
+        forged = next(e for e in inspected['entries'] if e['target'] == str(target))
+        forged['local_delta'] = {'version': inspected['maker_version'],
+                                 'added': [{'id': 1, 'text': 'Unverified text', 'index': 0}], 'changed': []}
+        plan.write_bytes(u.json_bytes(inspected))
+        with self.assertRaisesRegex(ValueError, 'Unknown absorb'):
+            u.apply(self.home, plan, 'proceed', 'checked', absorb=[f'{target}#1'])
+        self.assertEqual((self.state / 'installation.json').read_bytes(), before[0])
+        self.assertEqual(target.read_bytes(), before[1])
+        self.assertFalse((self.state / 'runs').exists())
 
     def test_apply_rejects_settings_type_drift(self):
         self.initialize()
@@ -466,7 +492,7 @@ class UpdaterTests(unittest.TestCase):
         plan = self.proposal()
         proposal = json.loads(plan.read_text())
         self.assertFalse(proposal['conflicts'])
-        self.assertIn(str(target), {item['path'] for item in proposal['adaptations']})
+        self.assertIn(str(target), {e['target'] for e in proposal['entries'] if 'local_delta' in e})
         self.assertEqual(marker.read_bytes(), before_metadata)
         result = u.apply(self.home, plan, decision='proceed', review='Checked template record round trip',
                          dependency_review='Reviewed operational changes; no runtime migration authorized')
@@ -547,7 +573,7 @@ class UpdaterTests(unittest.TestCase):
                          dependency_review='Approved file-only migration')
         self.assertEqual(result['status'], 'applied')
         self.assertFalse(target.read_text().startswith('Local team note\n'))
-        self.assertIn(str(target), {item['path'] for item in json.loads(plan.read_text())['adaptations']})
+        self.assertIn(str(target), {e['target'] for e in json.loads(plan.read_text())['entries'] if 'local_delta' in e})
         self.assertIn("`/synthetic/client's workspace`", target.read_text())
         self.assertIn("`Planning: /synthetic/plans; implementation: /synthetic/client's workspace/code`", target.read_text())
         coder = (Path(self.roles['coder']['home']) / 'SOUL.md').read_text()
@@ -636,11 +662,25 @@ class UpdaterTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return result.stdout
 
+        soul = Path(self.roles['coder']['home']) / 'SOUL.md'
+        private_note = f'Local reference to retired value: {old}'
+        soul.write_text(soul.read_text() + f'\n{private_note}\n')
         printed = cli('plan', '--home', str(self.home))
         self.assertNotIn(old, printed)
         self.assertNotIn('{{DEMO_PASSWORD}}', printed)
         proposal = json.loads(printed)
         stored = json.loads(Path(proposal['proposal']).read_text())
+        delta = next(entry['local_delta'] for entry in stored['entries'] if entry['target'] == str(soul))
+        self.assertTrue(any(private_note in item['text'] for item in delta['added']) or
+                        any(private_note in item['alt'] for item in delta['changed']))
+        failure = subprocess.run(
+            [sys.executable, '-B', str(script), '--repo', str(self.repo), 'apply', '--home', str(self.home),
+             '--proposal', proposal['proposal'], '--activity-decision', 'proceed',
+             '--semantic-review', 'Checked', '--dependency-decision', 'Checked', '--absorb', f'{soul}#{old}'],
+            text=True, capture_output=True)
+        self.assertEqual(failure.returncode, 1)
+        self.assertIn('absorb', failure.stderr)
+        self.assertNotIn(old, failure.stdout + failure.stderr)
         self.assertNotIn('DEMO_PASSWORD', stored['confirmed_values'])
         self.assertNotIn('DEMO_PASSWORD', stored['confirmed_bindings'])
         for entry in stored['entries']:
@@ -697,6 +737,13 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(u.decoded(masked['merged']), b'password `{{DEMO_PASSWORD}}` in demonstration text\n')
         self.assertEqual(u.decoded(masked['new_base']), b'no secret here\n')
         self.assertEqual(masked['confirmed_values'], {'DEMO_PASSWORD': '{{DEMO_PASSWORD}}', 'PROJECT_NAME': 'keep'})
+        delta = {'local_delta': {'added': [{'text': f'Local literal `{secret}`.'}],
+                                 'changed': [{'alt': f'Local stray {secret}', 'neu': 'Upstream'}]}}
+        self.assertEqual(u.redacted(delta, secret), {
+            'local_delta': {'added': [{'text': 'Local literal `{{DEMO_PASSWORD}}`.'}],
+                            'changed': [{'alt': u.WITHHELD, 'neu': 'Upstream'}]}})
+        self.assertEqual(u.redacted({'merged': secret}, secret), {'merged': u.WITHHELD})
+        self.assertIn(secret, delta['local_delta']['changed'][0]['alt'])
         stray = u.redacted({'merged': u.encoded(secret.encode() + b' outside code\n')}, secret)
         self.assertIsInstance(stray, dict)
         assert isinstance(stray, dict)
@@ -832,6 +879,41 @@ class UpdaterTests(unittest.TestCase):
         soul = next(x for x in record['managed'] if x['role'] == 'planner' and x['target'].endswith('/SOUL.md'))
         self.assertNotIn(b'{{', (self.state / 'baselines' / soul['baseline']).read_bytes())
 
+        codex_root = Path(self.roles['team-codex']['home']) / '.agents/skills'
+        for root, name in ((self.home / 'skills', 'grill-me'), (self.home / 'skills', 'dev-environment'),
+                           (self.home / 'skills', 'disposable-demo'), (codex_root, 'find-skills')):
+            (root / name).mkdir()
+        foreign = codex_root / 'project-local'
+        (foreign / 'nested').mkdir(parents=True)
+        (foreign / 'SKILL.md').write_bytes(b'team')
+        (foreign / 'nested/resource').write_bytes(b'local')
+        (foreign / 'external').symlink_to(self.repo)
+        (codex_root / 'linked-tree').symlink_to(self.repo)
+        outside = self.home / 'skills/project-notes'
+        outside.mkdir()
+        (outside / 'notes').write_bytes(b'notes')
+        marker = self.state / 'installation.json'
+        before = marker.read_bytes()
+        plan = self.proposal()
+        self.assertEqual(json.loads(plan.read_text())['foreign'], [
+            {'role': 'planner', 'name': 'project-notes', 'root': str(outside), 'files': 1, 'bytes': 5},
+            {'role': 'team-codex', 'name': 'project-local', 'root': str(foreign), 'files': 2, 'bytes': 9},
+        ])
+        self.assertEqual(marker.read_bytes(), before)
+        self.assertFalse((self.state / 'runs').exists())
+        extra = foreign / 'unreviewed'
+        extra.write_bytes(b'changed inventory')
+        with self.assertRaisesRegex(ValueError, 'drift'):
+            u.apply(self.home, plan, 'proceed', 'Foreign paths reviewed')
+        self.assertEqual(extra.read_bytes(), b'changed inventory')
+        self.assertFalse((self.state / 'runs').exists())
+        extra.unlink()
+        u.apply(self.home, plan, 'proceed', 'Foreign paths reviewed')
+        self.assertEqual((foreign / 'SKILL.md').read_bytes(), b'team')
+        self.assertEqual((foreign / 'nested/resource').read_bytes(), b'local')
+        self.assertEqual((foreign / 'external').readlink(), self.repo)
+        self.assertEqual((outside / 'notes').read_bytes(), b'notes')
+
     def test_new_recovery_script_is_delivered_by_existing_updater(self):
         source = 'skills/brownfield-feature-planning/scripts/recover_triage.py'
         original = (self.repo / source).read_bytes()
@@ -927,7 +1009,7 @@ class UpdaterTests(unittest.TestCase):
         main.write_bytes(b'Approved local planning note\n' + main.read_bytes())
         self.change('skills/prototype/SKILL.md', '\nUpdated prototype clarification instruction.\n')
         plan = self.proposal()
-        self.assertIn(str(main), {item['path'] for item in json.loads(plan.read_text())['adaptations']})
+        self.assertIn(str(main), {e['target'] for e in json.loads(plan.read_text())['entries'] if 'local_delta' in e})
         u.apply(self.home, plan, decision='proceed', review='Fixture prototype update reviewed')
         self.assertFalse(main.read_bytes().startswith(b'Approved local planning note\n'))
         self.assertTrue(main.read_bytes().endswith(b'Updated prototype clarification instruction.\n'))
@@ -956,21 +1038,28 @@ class UpdaterTests(unittest.TestCase):
         main = target / 'SKILL.md'
         main.write_bytes(b'Unrelated local skill.\n')
         plan = self.proposal()
-        self.assertIn(str(main), json.loads(plan.read_text())['conflicts'])
-        with self.assertRaisesRegex(ValueError, 'Text conflicts'):
-            u.apply(self.home, plan, decision='proceed', review='Fixture unresolved collision')
-        self.assertEqual(main.read_bytes(), b'Unrelated local skill.\n')
-        self.assertEqual((self.state / 'installation.json').read_bytes(), before)
-        main.unlink()  # Fixture-only reconciliation, not a live retirement policy.
-        plan = self.proposal()
-        entries = [e for e in json.loads(plan.read_text())['entries'] if e['source'] in files]
+        proposal = json.loads(plan.read_text())
+        self.assertFalse(proposal['conflicts'])
+        entries = [e for e in proposal['entries'] if e['source'] in files]
         self.assertEqual({e['source'] for e in entries}, set(files))
         self.assertEqual({e['role'] for e in entries}, {'planner'})
+        collision = next(e for e in entries if e['target'] == str(main))
+        self.assertEqual(collision['local_delta']['version'], json.loads(before)['maker_version'])
+        self.assertIn('Unrelated local skill.', collision['local_delta']['changed'][0]['alt'])
+        self.assertEqual(main.read_bytes(), b'Unrelated local skill.\n')
+        self.assertEqual((self.state / 'installation.json').read_bytes(), before)
         result = u.apply(self.home, plan, decision='proceed', review='Fixture prototype addition reviewed')
         for e in entries:
             self.assertEqual(Path(e['target']).read_bytes(), files[e['source']])
+        deployed = main.read_bytes()
+        main.write_bytes(deployed + b'Later local edit\n')
+        with self.assertRaisesRegex(ValueError, 'changed since update'):
+            u.rollback(self.home, Path(result['run']), decision='proceed')
+        self.assertEqual(main.read_bytes(), deployed + b'Later local edit\n')
+        main.write_bytes(deployed)
         restored = u.rollback(self.home, Path(result['run']), decision='proceed')
-        self.assertEqual(set(restored['retained_additions']), {e['target'] for e in entries})
+        self.assertEqual(set(restored['retained_additions']), {e['target'] for e in entries} - {str(main)})
+        self.assertEqual(main.read_bytes(), b'Unrelated local skill.\n')
         self.assertEqual((self.state / 'installation.json').read_bytes(), before)
 
     def diagnosis_added_to_existing_team(self):
@@ -1034,25 +1123,26 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(set(restored['retained_additions']), {e['target'] for e in entries})
         self.assertEqual((self.state / 'installation.json').read_bytes(), before)
 
-    def test_new_owned_diagnosis_collision_withholds_and_existing_local_edits_survive(self):
+    def test_new_owned_diagnosis_collision_and_existing_local_edits_are_reported(self):
         files, target, before = self.diagnosis_added_to_existing_team()
         target.mkdir(parents=True)
         main = target / 'SKILL.md'
         main.write_bytes(b'Unrelated same-name local skill.\n')
         plan = self.proposal()
-        self.assertIn(str(main), json.loads(plan.read_text())['conflicts'])
-        with self.assertRaisesRegex(ValueError, 'Text conflicts'):
-            u.apply(self.home, plan, decision='proceed', review='Collision unresolved')
+        proposal = json.loads(plan.read_text())
+        self.assertFalse(proposal['conflicts'])
+        collision = next(e for e in proposal['entries'] if e['target'] == str(main))
+        self.assertEqual(collision['local_delta']['version'], json.loads(before)['maker_version'])
+        self.assertEqual(collision['local_delta']['changed'][0]['alt'], 'Unrelated same-name local skill.')
         self.assertEqual(main.read_bytes(), b'Unrelated same-name local skill.\n')
         self.assertEqual((self.state / 'installation.json').read_bytes(), before)
-        # Fixture-only reconciliation; real use requires the existing user decision.
-        main.unlink()
-        u.apply(self.home, self.proposal(), decision='proceed', review='Fixture collision reconciled')
+        u.apply(self.home, plan, decision='proceed', review='Fixture collision reviewed')
+        self.assertEqual(main.read_bytes(), files['skills/diagnosing-bugs/SKILL.md'])
         main.write_bytes(b'Local approved note\n' + main.read_bytes())
         main.chmod(0o640)
         self.change('skills/diagnosing-bugs/SKILL.md', '\nNew diagnosis instruction.\n')
         plan = self.proposal()
-        self.assertIn(str(main), {item['path'] for item in json.loads(plan.read_text())['adaptations']})
+        self.assertIn(str(main), {e['target'] for e in json.loads(plan.read_text())['entries'] if 'local_delta' in e})
         u.apply(self.home, plan, decision='proceed', review='Fixture local adaptation reported and replaced')
         self.assertFalse(main.read_bytes().startswith(b'Local approved note\n'))
         self.assertTrue(main.read_bytes().endswith(b'New diagnosis instruction.\n'))
@@ -1082,7 +1172,7 @@ class UpdaterTests(unittest.TestCase):
         source.write_text(candidate)
         self.commit('deliver candidate investigation through existing SOUL mapping')
         proposal = self.proposal()
-        self.assertIn(str(target), {item['path'] for item in json.loads(proposal.read_text())['adaptations']})
+        self.assertIn(str(target), {e['target'] for e in json.loads(proposal.read_text())['entries'] if 'local_delta' in e})
         result = u.apply(self.home, proposal, decision='proceed', review='Static candidate and local-cap replacement')
         self.assertEqual(result['status'], 'applied')
         self.assertIn(heading, target.read_text())
@@ -1112,7 +1202,11 @@ class UpdaterTests(unittest.TestCase):
         proposal = self.proposal()
         data = json.loads(proposal.read_text())
         self.assertFalse(data['conflicts'])
-        self.assertIn(str(target), {item['path'] for item in data['adaptations']})
+        entry = next(e for e in data['entries'] if e['target'] == str(target))
+        changed = entry['local_delta']['changed']
+        pair = next(item for item in changed if 'Locally amended small-correction policy' in item['alt'])
+        self.assertIn('Revised upstream small-correction policy', pair['neu'])
+        self.assertEqual(entry['local_delta']['added'], [])
         u.apply(self.home, proposal, decision='proceed', review='Reported local policy replacement')
         self.assertIn('Revised upstream small-correction policy', target.read_text())
         self.assertNotIn('Locally amended small-correction policy', target.read_text())
@@ -1123,7 +1217,7 @@ class UpdaterTests(unittest.TestCase):
         target.write_text('Local heading\n' + target.read_text())
         self.change()
         plan = self.proposal()
-        self.assertIn(str(target), {item['path'] for item in json.loads(plan.read_text())['adaptations']})
+        self.assertIn(str(target), {e['target'] for e in json.loads(plan.read_text())['entries'] if 'local_delta' in e})
         result = u.apply(self.home, plan, decision='proceed', review='Agent checked all changed context files')
         self.assertEqual(result['status'], 'applied')
         self.assertFalse(target.read_text().startswith('Local heading\n'))
@@ -1157,8 +1251,9 @@ class UpdaterTests(unittest.TestCase):
         target.write_bytes(target.read_bytes() + local)
         self.change('skills/build-evidence/SKILL.md', '\nNew build evidence rule.\n')
         plan = self.proposal()
-        adaptations = {item['path']: item for item in json.loads(plan.read_text())['adaptations']}
-        self.assertEqual(adaptations[str(target)]['version'], record['maker_version'])
+        entry = next(e for e in json.loads(plan.read_text())['entries'] if e['target'] == str(target))
+        self.assertEqual(entry['local_delta']['version'], record['maker_version'])
+        self.assertEqual(entry['local_delta']['added'][0]['text'], 'Local build note.')
         result = u.apply(self.home, plan, decision='proceed', review='Reported and replaced local build note')
         self.assertFalse(target.read_bytes().endswith(local))
         self.assertEqual(u.rollback(self.home, Path(result['run']), decision='proceed')['status'], 'rolled-back')
@@ -1174,7 +1269,7 @@ class UpdaterTests(unittest.TestCase):
         plan = self.proposal()
         data = json.loads(plan.read_text())
         self.assertFalse(data['conflicts'])
-        self.assertIn(str(target), {item['path'] for item in data['adaptations']})
+        self.assertIn(str(target), {e['target'] for e in data['entries'] if 'local_delta' in e})
         u.apply(self.home, plan, decision='proceed', review='Reported local text replacement')
         self.assertIn('upstream-name:', target.read_text())
         self.assertNotIn('local-name:', target.read_text())
@@ -1556,7 +1651,6 @@ class UpdaterTests(unittest.TestCase):
         process_home = Path(values['CODEX_PROCESS_HOME'])
         coder = Path(self.roles['coder']['home']) / 'SOUL.md'
         coder.write_text('Local rule: keep the approved resource cap.\n\n' + coder.read_text())
-        plan = self.proposal()
         external = {
             code_home / 'AGENTS.md': b'# Local rules and staged CAC\nKeep the local review boundary.\n',
             code_home / 'AGENTS.override.md': b'# Local override\nKeep the local escalation rule.\n',
@@ -1577,9 +1671,11 @@ class UpdaterTests(unittest.TestCase):
             path.chmod(0o640)
         saved_setup = setup.read_bytes()
 
+        plan = self.proposal()
         proposal = json.loads(plan.read_text())
         self.assertIn('manifest.json:upstream_components', proposal['dependencies'])
         self.assertFalse(proposal['obsolete'])
+        self.assertIn(('team-codex', 'caveman'), {(item['role'], item['name']) for item in proposal['foreign']})
         with self.assertRaisesRegex(ValueError, 'Operational dependency changes'):
             u.apply(self.home, plan, decision='proceed', review='Checked fixture scope')
         result = u.apply(self.home, plan, decision='proceed', review='Checked local rule preservation',
@@ -1589,7 +1685,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertNotEqual(updated['maker_version'], before['maker_version'])
         self.assertEqual(updated['maker_commit'], proposal['maker_commit'])
         self.assertFalse(coder.read_text().startswith('Local rule: keep the approved resource cap.\n'))
-        self.assertIn(str(coder), {item['path'] for item in proposal['adaptations']})
+        self.assertIn(str(coder), {e['target'] for e in proposal['entries'] if 'local_delta' in e})
         repeat = json.loads(self.proposal().read_text())
         self.assertFalse(repeat['dependencies'] or repeat['conflicts'] or repeat['obsolete'])
         self.assertTrue(all(u.digest(u.decoded(entry['merged'])) == entry['before_hash']
@@ -1831,12 +1927,32 @@ class UpdaterTests(unittest.TestCase):
         self.change()
         plan = self.proposal()
         data = json.loads(plan.read_text())
-        data['entries'][0]['merged'] = 'RXZpbAo='
-        plan.write_text(json.dumps(data))
         before = (self.home / 'SOUL.md').read_bytes()
-        with self.assertRaises(ValueError):
+        old_schema = dict(data, schema=1)
+        plan.write_bytes(u.json_bytes(old_schema))
+        with self.assertRaisesRegex(ValueError, 'Stale or foreign proposal'):
             u.apply(self.home, plan, decision='proceed', review='checked')
+        tampered = dict(data, foreign=[{'name': 'invented'}])
+        plan.write_bytes(u.json_bytes(tampered))
+        with self.assertRaisesRegex(ValueError, 'drift'):
+            u.apply(self.home, plan, decision='proceed', review='checked')
+        self.assertFalse((self.state / 'runs').exists())
+        data['entries'][0].update(merged='RXZpbAo=', absorbed=[1])
+        plan.write_bytes(u.json_bytes(data))
+        result = u.apply(self.home, plan, decision='proceed', review='checked')
         self.assertEqual((self.home / 'SOUL.md').read_bytes(), before)
+        run = Path(result['run'])
+        receipt = run / 'result.json'
+        journal = json.loads(receipt.read_text())
+        self.assertTrue(all(not f['absorbed'] for f in journal['files']))
+        # Model a schema 1 rollback receipt and its original proposal.
+        for entry in journal['files']:
+            entry.pop('absorbed')
+            entry['kept'] = False
+        receipt.write_bytes(u.json_bytes(journal))
+        plan.write_bytes(u.json_bytes(old_schema))
+        self.assertEqual(u.rollback(self.home, run, decision='proceed')['status'], 'rolled-back')
+        self.assertEqual(u.load_record(self.home)[2]['maker_commit'], self.base)
 
     def test_baseline_corruption_and_mapping_injection_stop_plan(self):
         record = self.initialize()
@@ -2060,7 +2176,7 @@ class UpdaterTests(unittest.TestCase):
         plan = self.proposal()
         data = json.loads(plan.read_text())
         self.assertNotIn(str(target), data['conflicts'])
-        self.assertIn(str(target), {item['path'] for item in data['adaptations']})
+        self.assertIn(str(target), {e['target'] for e in data['entries'] if 'local_delta' in e})
         result = u.apply(self.home, plan, decision='proceed', review='checked deliberate empty local file')
         self.assertEqual(target.read_bytes(), before)
         self.assertEqual(u.rollback(self.home, Path(result['run']), decision='proceed')['status'], 'rolled-back')

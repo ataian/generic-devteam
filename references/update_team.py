@@ -18,13 +18,15 @@ import tempfile
 import tomllib
 import uuid
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 
 from render_text import ROLE_NAMES, render_role, role_fields
 from bind_recovery import SOURCE as RECOVERY_LAUNCHER, TRANSFORM as RECOVERY_TRANSFORM, render_launcher
 
 LEGACY_COMMIT = '21cae6551c03b6ab84d004f41fc81c921e3e9837'
 LEGACY_VERSION = '1.0.0'
-SCHEMA = 1
+SCHEMA = 2
+INSTALLATION_SCHEMA = 1
 # Reviewed pre-1.1.4 renderer: identical substitution/validation for old fields.
 ROLE_BINDING_PREDECESSOR = '051cf4e1e693534cd8ecd75f3fc55e8f8baf9c975f4bf7bd358acd19e6602117'
 # Reviewed pre-2.9.0 renderer: new quoting applies only to new Codex path fields.
@@ -45,6 +47,8 @@ SECRET_FIELDS = {'DEMO_PASSWORD'}
 SECRET_PLACEHOLDER = '{{DEMO_PASSWORD}}'
 PAYLOAD_FIELDS = {'new_base', 'merged'}
 WITHHELD = '<redacted: DEMO_PASSWORD appears outside the rendered literal>'
+RETIRED_SECRET = '<redacted: retired demonstration password>'
+PARAGRAPH_BREAK = re.compile(rb'(\r?\n(?:[ \t]*\r?\n)+)')
 OPERATIONAL = ('references/integrations.md', 'references/setup.md',
                'references/code-analysis.md', 'references/native-workflow.md',
                'references/kanban-block-triage-escalation.md', 'references/render_text.py')
@@ -62,7 +66,7 @@ def decoded(data):
     return base64.b64decode(data, validate=True)
 
 
-def redacted(value, secret):
+def redacted(value, secret, *, retired=False):
     """Printable copy: mask the secret and the payloads that carry it.
 
     Applies to CLI output only. The private proposal and installation record
@@ -79,14 +83,23 @@ def redacted(value, secret):
                 try:
                     content = base64.b64decode(item, validate=True)
                 except ValueError:
-                    result[key] = item
+                    result[key] = redacted(item, secret, retired=retired)
                 else:
-                    result[key] = _masked_payload(content, secret, item)
+                    if retired and secret.encode() in content:
+                        result[key] = RETIRED_SECRET
+                    else:
+                        result[key] = _masked_payload(content, secret, item)
             else:
-                result[key] = redacted(item, secret)
+                safe_key = redacted(key, secret, retired=retired)
+                result[safe_key] = redacted(item, secret, retired=retired)
         return result
     if isinstance(value, list):
-        return [redacted(item, secret) for item in value]
+        return [redacted(item, secret, retired=retired) for item in value]
+    if isinstance(value, str) and secret in value:
+        if retired:
+            return RETIRED_SECRET
+        masked = value.replace(f'`{secret}`', f'`{SECRET_PLACEHOLDER}`')
+        return WITHHELD if secret in masked else masked
     return value
 
 
@@ -101,10 +114,14 @@ def _masked_payload(content, secret, original):
     return base64.b64encode(masked).decode('ascii')
 
 
-def _printable(output):
+def _printable(output, installed_secret=None):
     """CLI view of a record or proposal: mask the stored demonstration password."""
     values = output.get('confirmed_values') if isinstance(output, dict) else None
-    return redacted(output, values.get('DEMO_PASSWORD') if isinstance(values, dict) else None)
+    target_secret = values.get('DEMO_PASSWORD') if isinstance(values, dict) else None
+    result = redacted(output, target_secret)
+    if installed_secret != target_secret:
+        result = redacted(result, installed_secret, retired=True)
+    return result
 
 
 def json_bytes(data):
@@ -437,7 +454,7 @@ def initialize(repo, home, team_id, roles=None, legacy=False, base_commit=None, 
             raise ValueError('Initial target does not match verified Maker output: ' + entry['target'])
     if not legacy and base_commit is None:
         verify_team_codex_config(setup['confirmed_values'], roles['coder']['home'])
-    record = {'schema': SCHEMA, 'team_id': team_id, 'maker_commit': commit,
+    record = {'schema': INSTALLATION_SCHEMA, 'team_id': team_id, 'maker_commit': commit,
               'maker_version': version,
               'roles': roles, **setup, 'legacy_skills_unknown': legacy,
               'historical_installation_verified': not legacy and base_commit is None,
@@ -462,7 +479,7 @@ def load_record(home):
     record = json.loads(raw)
     if not isinstance(record, dict):
         raise ValueError('Installation record must be an object')
-    if type(record.get('schema')) is not int or record['schema'] != SCHEMA:
+    if type(record.get('schema')) is not int or record['schema'] != INSTALLATION_SCHEMA:
         raise ValueError('Unsupported installation schema')
     for key, pattern in (('team_id', r'[A-Za-z0-9][A-Za-z0-9_.-]{0,119}'),
                          ('maker_commit', r'[0-9a-f]{40}'),
@@ -665,8 +682,69 @@ def obsolete_targets(candidates):
     return sorted(target for record in candidates for target in record['targets'])
 
 
-def prepare(repo, home, ref='HEAD', keep=()):
-    keep = sorted(set(keep))
+def role_skill_inventory(manifest, roles):
+    """Report unassigned skill directories, counting only regular files."""
+    def unreadable(error):
+        raise error
+
+    assigned = set()
+    for collection in ('own_skills', 'upstream_components'):
+        for component, item in manifest.get(collection, {}).items():
+            names = {component}
+            if collection == 'upstream_components':
+                paths = [PurePosixPath(path) for path in item.get('subpaths', [])]
+                names = {path.name for path in paths if len(path.parts) > 1 and path.parts[0] == 'skills'
+                         and path.name != '..' and not path.name.upper().startswith(('LICENSE', 'LICENCE', 'COPYING'))} or names
+            for harness, targets in item.get('targets', {}).items():
+                assigned.update((harness, role, name) for role in targets for name in names)
+    foreign = []
+    for role, binding in sorted(roles.items()):
+        harness = 'codex' if role == 'team-codex' else 'hermes'
+        root = Path(binding['home']) / ('.agents/skills' if harness == 'codex' else 'skills')
+        if root.parent.is_symlink() or root.is_symlink() or not root.is_dir():
+            continue
+        for skill in sorted(root.iterdir()):
+            if (harness, role, skill.name) in assigned or skill.is_symlink() or not skill.is_dir():
+                continue
+            files = size = 0
+            for _, _, filenames, directory in os.fwalk(skill, onerror=unreadable, follow_symlinks=False):
+                for filename in filenames:
+                    info = os.stat(filename, dir_fd=directory, follow_symlinks=False)
+                    if stat.S_ISREG(info.st_mode):
+                        files += 1
+                        size += info.st_size
+            foreign.append({'role': role, 'name': skill.name, 'root': str(skill),
+                            'files': files, 'bytes': size})
+    return foreign
+
+
+def paragraphs(content):
+    """Return paragraph start offsets and exact text, without separator lines."""
+    result, offset = [], 0
+    for index, part in enumerate(PARAGRAPH_BREAK.split(content)):
+        if index % 2 == 0 and part.strip():
+            text = part.strip(b'\r\n')
+            start = offset + len(part) - len(part.lstrip(b'\r\n'))
+            result.append((start, text.decode('utf-8', errors='surrogateescape')))
+        offset += len(part)
+    return result
+
+
+def local_delta(local, new, version):
+    before = [text for _, text in paragraphs(local)]
+    after = [text for _, text in paragraphs(new)]
+    added, changed = [], []
+    for tag, i1, i2, j1, j2 in SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+        if tag == 'delete':
+            for text in before[i1:i2]:
+                added.append({'id': len(added) + 1, 'text': text, 'index': j1})
+        elif tag == 'replace':
+            changed.append({'alt': '\n\n'.join(before[i1:i2]), 'neu': '\n\n'.join(after[j1:j2])})
+    return {'version': version, 'added': added, 'changed': changed}
+
+
+def prepare(repo, home, ref='HEAD', *, absorb=(), persist=True):
+    """Prepare an update, returning its saved path or the in-memory proposal."""
     state, raw, old = load_record(home)
     commit = revision(repo, ref)
     version = package_version(repo, commit)
@@ -731,7 +809,7 @@ def prepare(repo, home, ref='HEAD', keep=()):
     old_manifest = json.loads(blob(repo, old['maker_commit'], 'manifest.json'))
     if old_manifest.get('upstream_components') != new_manifest.get('upstream_components'):
         dependencies.append('manifest.json:upstream_components')
-    entries, conflicts, adaptations = [], [], []
+    entries, conflicts = [], []
     for entry in new_entries:
         target = entry['target']
         previous = stored.get(target)
@@ -741,34 +819,36 @@ def prepare(repo, home, ref='HEAD', keep=()):
         if before_mode is not None:
             entry['mode'] = before_mode
         new = entry.pop('content')
-        if previous is None:
-            merged, conflict = (new, False) if local is None or local == new else (local, True)
-        elif local is None:
-            # A missing managed target is damage, not authored text.
-            merged, conflict = b'', True
-        else:
-            merged, conflict = new, False
-            if local != base:
-                if target in keep:
-                    merged = local
-                adaptations.append({'path': target, 'version': old['maker_version'],
-                                    'state': 'modified'})
+        # A missing managed target is damage, not authored text.
+        conflict = previous is not None and local is None
         if conflict:
             conflicts.append(target)
+        if local is not None and (previous is None or local != base):
+            entry['local_delta'] = local_delta(local, new, old['maker_version'])
         entries.append(dict(entry, before_hash=digest(local) if local is not None else None, before_mode=before_mode,
-                            baseline=digest(new), new_base=encoded(new), merged=encoded(merged or b''), conflict=conflict))
-    invalid = set(keep) - {item['path'] for item in adaptations}
-    if invalid:
-        raise ValueError('Not a current adaptation: ' + ', '.join(sorted(invalid)))
+                            baseline=digest(new), new_base=encoded(new), merged=encoded(new), conflict=conflict))
+    requested = set(absorb)
+    if requested or not persist:
+        validate_absorptions(entries, requested)
+        for entry in entries:
+            selected = [item for item in entry.get('local_delta', {}).get('added', [])
+                        if f"{entry['target']}#{item['id']}" in requested]
+            entry['absorbed'] = [item['id'] for item in selected]
+            if selected:
+                entry['merged'] = encoded(insert_paragraphs(decoded(entry['new_base']), selected))
     obsolete = obsolete_candidates(stored, sorted(set(stored) - new_targets), old['roles'])
     proposal = {'schema': SCHEMA, 'team_id': old['team_id'], 'home': str(home), 'repo': str(Path(repo).resolve()),
                 'record_hash': digest(raw), 'maker_commit': commit, 'maker_version': version,
                 'confirmed_bindings': bindings, 'confirmed_values': values,
-                'settings': new_manifest['settings'], 'keep': keep,
-                'entries': entries, 'adaptations': adaptations, 'obsolete': obsolete,
+                'settings': new_manifest['settings'], 'entries': entries, 'obsolete': obsolete,
+                'foreign': role_skill_inventory(new_manifest, old['roles']),
                 'conflicts': conflicts, 'dependencies': dependencies,
                 'notices': ['legacy skills: baseline unknown; withheld'] if old['legacy_skills_unknown'] else [],
                 'activity': activity(old['roles']), 'semantic_review_required': True}
+    return save_proposal(state, proposal) if persist else proposal
+
+
+def save_proposal(state, proposal):
     directory = private_dir(state / 'proposals')
     path = directory / (uuid.uuid4().hex + '.json')
     atomic(path, json_bytes(proposal), None)
@@ -782,14 +862,50 @@ def require_decision(roles, decision):
     return observed
 
 
-def apply(home, proposal_path, decision=None, review=None, dependency_review=None):
+def proposal_facts(proposal):
+    return {key: value for key, value in proposal.items() if key != 'activity'} | {
+        'entries': [{key: value for key, value in entry.items() if key not in ('merged', 'absorbed')}
+                    for entry in proposal['entries']]
+    }
+
+
+def validate_absorptions(entries, requested):
+    candidates = {f"{entry['target']}#{item['id']}"
+                  for entry in entries for item in entry.get('local_delta', {}).get('added', [])}
+    if requested - candidates:
+        raise ValueError('Unknown absorb target or paragraph ID')
+
+
+def insert_paragraphs(new, selected):
+    if not selected:
+        return new
+    offsets = [offset for offset, _ in paragraphs(new)]
+    newline = b'\r\n' if b'\r\n' in new else b'\n'
+    separator = newline * 2
+    ordered = sorted(selected, key=lambda item: (item['index'], item['id']))
+    if not offsets:
+        text = separator.join(item['text'].encode('utf-8', errors='surrogateescape') for item in ordered)
+        if new and not new.startswith((b'\n', b'\r\n')):
+            return text + newline + new
+        return text + new
+    end = len(new.rstrip(b'\r\n'))
+    for item in reversed(ordered):
+        index = item['index']
+        text = item['text'].encode('utf-8', errors='surrogateescape')
+        offset, addition = (end, separator + text) if index == len(offsets) else (offsets[index], text + separator)
+        new = new[:offset] + addition + new[offset:]
+    return new
+
+
+def apply(home, proposal_path, decision=None, review=None, dependency_review=None, *, absorb=()):
     state, raw, old = load_record(home)
     path = guarded(proposal_path)
     if path.parent != state / 'proposals':
         raise ValueError('Proposal must belong to this team')
     proposal_raw = required_read(path)
     proposal = json.loads(proposal_raw)
-    if proposal['schema'] != SCHEMA or proposal['home'] != str(home) or proposal['team_id'] != old['team_id'] or proposal['record_hash'] != digest(raw):
+    if (type(proposal['schema']) is not int or proposal['schema'] != SCHEMA or proposal['home'] != str(home)
+            or proposal['team_id'] != old['team_id'] or proposal['record_hash'] != digest(raw)):
         raise ValueError('Stale or foreign proposal')
     observed = require_decision(old['roles'], decision)
     if decision == 'skip':
@@ -800,18 +916,19 @@ def apply(home, proposal_path, decision=None, review=None, dependency_review=Non
         raise ValueError('Agent semantic review of SOULs/skills required; text merge cannot prove semantic compatibility')
     if proposal['dependencies'] and (not isinstance(dependency_review, str) or not dependency_review.strip()):
         raise ValueError('Operational dependency changes: report effect/recommendation, obtain user decision, withhold dependent files')
+    requested = set(absorb)
+    validate_absorptions(proposal['entries'], requested)
     # Rebuild from exact Git commits and current files. Never trust proposal target
     # paths or merged bytes as an arbitrary write payload.
-    fresh_path = prepare(proposal['repo'], home, proposal['maker_commit'], proposal.get('keep', []))
-    fresh = json.loads(required_read(fresh_path))
-    for key in ('entries', 'adaptations', 'keep', 'settings', 'obsolete', 'dependencies', 'maker_version', 'notices', 'confirmed_bindings', 'confirmed_values'):
-        if key not in proposal or json_bytes(fresh[key]) != json_bytes(proposal[key]):
-            raise ValueError('Proposal/source/target drift; prepare and review again')
+    fresh = prepare(proposal['repo'], home, proposal['maker_commit'], absorb=requested, persist=False)
+    if json_bytes(proposal_facts(fresh)) != json_bytes(proposal_facts(proposal)):
+        raise ValueError('Proposal/source/target drift; prepare and review again')
     if fingerprint(state / 'installation.json') != proposal['record_hash'] or read(path) != proposal_raw:
         raise ValueError('Metadata/proposal changed during preflight')
+    proposal = fresh
     run = private_dir(private_dir(state / 'runs') / uuid.uuid4().hex)
     backup = private_dir(run / 'backup')
-    journal = {'schema': SCHEMA, 'status': 'prepared', 'team_id': old['team_id'], 'home': str(home),
+    journal = {'schema': INSTALLATION_SCHEMA, 'status': 'prepared', 'team_id': old['team_id'], 'home': str(home),
                'record_before': encoded(raw), 'record_after': None, 'activity': observed,
                'decision': decision, 'semantic_review': review, 'dependency_review': dependency_review,
                'proposal': str(path), 'files': [], 'retained_obsolete': obsolete_targets(proposal['obsolete'])}
@@ -827,7 +944,7 @@ def apply(home, proposal_path, decision=None, review=None, dependency_review=Non
         journal['files'].append({'target': entry['target'], 'before_hash': entry['before_hash'],
                                  'after_hash': digest(decoded(entry['merged'])), 'backup': str(index),
                                  'mode': entry['before_mode'], 'after_mode': entry['mode'],
-                                 'kept': entry['target'] in proposal['keep']})
+                                 'absorbed': entry['absorbed']})
     atomic(run / 'result.json', json_bytes(journal), None)
     try:
         observed = require_decision(old['roles'], decision)
@@ -843,6 +960,8 @@ def apply(home, proposal_path, decision=None, review=None, dependency_review=Non
             if digest(new) != entry['baseline']:
                 raise ValueError('New baseline checksum mismatch')
             if digest(merged) != entry['before_hash']:
+                if file_mode(entry['target']) != entry['before_mode']:
+                    raise ValueError('Target mode changed before replacement: ' + entry['target'])
                 atomic(entry['target'], merged, entry['before_hash'], entry['mode'])
             baseline = store_baseline(state, new)
             managed.append({key: entry[key] for key in ('role', 'source', 'target', 'transform')} |
@@ -875,6 +994,8 @@ def apply(home, proposal_path, decision=None, review=None, dependency_review=Non
         error.args = (str(error) + '; recovery run: ' + str(run),)
         raise
     return {'status': 'applied', 'team_id': old['team_id'], 'run': str(run),
+            'installed_maker_version': old['maker_version'],
+            'absorbed': {entry['target']: entry['absorbed'] for entry in proposal['entries'] if entry['absorbed']},
             'retained_obsolete': obsolete_targets(proposal['obsolete']), 'notices': proposal['notices']}
 
 
@@ -954,18 +1075,22 @@ def main():
     plan = commands.add_parser('plan')
     plan.add_argument('--home', type=Path, required=True)
     plan.add_argument('--target', default='HEAD')
-    plan.add_argument('--keep', action='append', default=[], metavar='ABSOLUTE_PATH',
-                      help='Retain this adapted target for this run (repeat per target)')
     for name, option in [('apply', '--proposal'), ('rollback', '--run')]:
         command = commands.add_parser(name)
         command.add_argument('--home', type=Path, required=True)
         command.add_argument(option, type=Path, required=True)
         command.add_argument('--activity-decision', choices=['proceed', 'skip'])
         if name == 'apply':
+            command.add_argument('--absorb', action='append', default=[], metavar='TARGET#ID',
+                                 help='Insert one approved local paragraph (repeat as needed)')
             command.add_argument('--semantic-review', help='Agent finding after reading all changed SOULs/skills')
             command.add_argument('--dependency-decision', help='User decision with scope/effect; never authorization to change runtime')
     args = parser.parse_args()
+    installed_secret = None
     try:
+        if args.command in ('plan', 'apply', 'rollback'):
+            _, _, old = load_record(args.home)
+            installed_secret = old['confirmed_values'].get('DEMO_PASSWORD')
         if args.command == 'legacy-baseline':
             output = legacy_baseline(args.repo)
         elif args.command == 'discover':
@@ -978,15 +1103,19 @@ def main():
                                 json.loads(required_read(args.roles)) if args.roles else None, args.legacy_souls,
                                 args.base_commit, args.basis_evidence)
         elif args.command == 'plan':
-            path = prepare(args.repo, args.home, args.target, args.keep)
+            path = prepare(args.repo, args.home, args.target)
             output = {'proposal': str(path), **json.loads(required_read(path))}
         elif args.command == 'apply':
-            output = apply(args.home, args.proposal, args.activity_decision, args.semantic_review, args.dependency_decision)
+            output = apply(args.home, args.proposal, args.activity_decision, args.semantic_review,
+                           args.dependency_decision, absorb=args.absorb)
         else:
             output = rollback(args.home, args.run, args.activity_decision)
-        print(json.dumps(_printable(output), ensure_ascii=True, indent=2))
+        print(json.dumps(_printable(output, installed_secret), ensure_ascii=True, indent=2))
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
-        parser.exit(1, 'Updater stopped: ' + str(error) + '\n')
+        message = str(error)
+        if isinstance(installed_secret, str) and installed_secret:
+            message = message.replace(installed_secret, '<redacted>')
+        parser.exit(1, 'Updater stopped: ' + message + '\n')
 
 
 if __name__ == '__main__':
