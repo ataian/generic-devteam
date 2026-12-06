@@ -2,7 +2,7 @@
 
 Configure only the **Graphify or CBM** branch confirmed in [Setup](setup.md) for Planner, Reviewer and Team-Codex.
 Use during authorized setup or the approved [upstream companion update](update.md#required-upstream-companion-update), including restoration of missing selected assets and bindings.
-Preserve analysis assets during [required skill retirement](update.md#required-skill-retirement).
+Preserve analysis assets during [skill removal on update](update.md#skill-removal-on-update).
 Use the pinned [sources and licenses](upstream-sources.md#code-analysis-exactly-one-alternative).
 
 ## Shared preparation

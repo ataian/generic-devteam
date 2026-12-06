@@ -1,8 +1,10 @@
 """User-triggered Maker file updates. Standard library + local Git only (MIT).
 
-No Hermes bootstrap, networking, worker control, configuration writes or deletion.
-Activity evidence is deliberately conservative: absence of visible processes does
-not establish an idle dispatcher. The operator must resolve unknown activity.
+No Hermes bootstrap, networking, worker control or configuration writes.
+Deassigned Maker skill copies are removed with a complete backup and a verified
+readback; weakening activity evidence stays out of scope: absence of visible
+processes does not establish an idle dispatcher, so the operator must resolve
+unknown activity.
 """
 import argparse
 import base64
@@ -682,6 +684,106 @@ def obsolete_targets(candidates):
     return sorted(target for record in candidates for target in record['targets'])
 
 
+def removal_plan(candidates):
+    """Describe the obsolete copies apply removes.
+
+    `extra-files` and `indeterminate` stay: a tree holding a file the Maker never
+    wrote is no longer provably ours, and deleting it could destroy an operator's
+    same-name replacement or the team's own work.
+    """
+    removable = ('pristine', 'locally-modified', 'absent')
+    return [{'kind': item['kind'], 'role': item['role'], 'skill': item['skill'], 'root': item['root'],
+             'targets': item['targets'], 'state': item['state'], 'findings': item['findings']}
+            for item in candidates if item['state'] in removable]
+
+
+def removal_files(item):
+    """Return (files, dirs) of one removal candidate as (path, relative, mode) triples."""
+    root = guarded(Path(item['root']))
+    if item['kind'] == 'file':
+        target = guarded(Path(item['targets'][0]))
+        return [(target, target.name, file_mode(target))], []
+    files, dirs = [], []
+    if not root.exists():
+        return files, dirs
+    for path, entry_kind in tree_entries(root):
+        relative = path.relative_to(root).as_posix()
+        safe_relative(relative)
+        if entry_kind == 'file':
+            files.append((path, relative, file_mode(path)))
+        elif entry_kind == 'dir':
+            dirs.append((path, relative, stat.S_IMODE(path.stat().st_mode)))
+        else:
+            raise ValueError('Candidate changed to an unverifiable entry: ' + str(path))
+    return sorted(files), sorted(dirs)
+
+
+def remove_candidate(item, backup_dir, candidate_index):
+    """Back up one candidate completely, receipt it, then delete and read back."""
+    files, dirs = removal_files(item)
+    root = Path(item['root'])
+    root_mode = stat.S_IMODE(root.stat().st_mode) if item['kind'] == 'tree' and root.exists() else None
+    records = []
+    for index, (path, relative, mode) in enumerate(files):
+        data = required_read(path)
+        atomic(backup_dir / str(index), data, None, mode or 0o600)
+        records.append({'relative': relative, 'hash': digest(data), 'mode': mode, 'backup': str(index)})
+    record = {'kind': item['kind'], 'role': item['role'], 'skill': item['skill'], 'root': item['root'],
+              'targets': item['targets'], 'state': item['state'], 'files': records,
+              'backup_dir': str(candidate_index), 'root_mode': root_mode,
+              'dirs': [{'relative': relative, 'mode': mode} for _, relative, mode in dirs]}
+    # The receipt makes a half-finished removal restorable without the journal.
+    atomic(backup_dir / 'receipt.json', json_bytes(record), None)
+    for path, _, _ in files:
+        path.unlink()
+    for path, _, _ in sorted(dirs, key=lambda entry: len(entry[0].parts), reverse=True):
+        try:
+            path.rmdir()
+        except OSError:
+            raise ValueError('Removal left a non-empty directory: ' + str(path))
+    if item['kind'] == 'tree' and root.exists():
+        try:
+            root.rmdir()
+        except OSError:
+            raise ValueError('Removal left a non-empty root: ' + str(root))
+    if item['kind'] == 'tree' and root.exists():
+        raise ValueError('Removal readback found the root still present: ' + item['root'])
+    for entry in records:
+        target = root / entry['relative'] if item['kind'] == 'tree' else Path(item['targets'][0])
+        if target.exists():
+            raise ValueError('Removal readback found a target still present: ' + str(target))
+    return record
+
+
+def restore_candidate(item, backup_dir):
+    """Put one removed candidate back exactly, refusing to overwrite foreign bytes."""
+    root = Path(item['root'])
+    for record in item['files']:
+        target = root / record['relative'] if item['kind'] == 'tree' else Path(item['targets'][0])
+        data = required_read(backup_dir / item['backup_dir'] / record['backup'])
+        if digest(data) != record['hash']:
+            raise ValueError('Corrupt removal backup: ' + str(target))
+        current = fingerprint(target)
+        if current not in (None, record['hash']):
+            raise ValueError('Removed target changed since update: ' + str(target))
+        if current is None:
+            atomic(target, data, None, record['mode'] or 0o600)
+        elif file_mode(target) != record['mode']:
+            target.chmod(record['mode'])
+    for directory in sorted(item['dirs'], key=lambda entry: len(entry['relative'].split('/'))):
+        path = root / directory['relative']
+        if not path.exists():
+            guarded(path).mkdir(mode=directory['mode'] or 0o700)
+        path.chmod(directory['mode'] or 0o700)
+    for record in item['files']:
+        target = root / record['relative'] if item['kind'] == 'tree' else Path(item['targets'][0])
+        if fingerprint(target) != record['hash']:
+            raise ValueError('Restore readback failed: ' + str(target))
+    if item['kind'] == 'tree' and item.get('root_mode') is not None:
+        root.chmod(item['root_mode'])
+    return item['root']
+
+
 def role_skill_inventory(manifest, roles):
     """Report unassigned skill directories, counting only regular files."""
     def unreadable(error):
@@ -837,10 +939,12 @@ def prepare(repo, home, ref='HEAD', *, absorb=(), persist=True):
             if selected:
                 entry['merged'] = encoded(insert_paragraphs(decoded(entry['new_base']), selected))
     obsolete = obsolete_candidates(stored, sorted(set(stored) - new_targets), old['roles'])
+    retained = obsolete_targets([item for item in obsolete if item['state'] in ('indeterminate', 'extra-files')])
     proposal = {'schema': SCHEMA, 'team_id': old['team_id'], 'home': str(home), 'repo': str(Path(repo).resolve()),
                 'record_hash': digest(raw), 'maker_commit': commit, 'maker_version': version,
                 'confirmed_bindings': bindings, 'confirmed_values': values,
                 'settings': new_manifest['settings'], 'entries': entries, 'obsolete': obsolete,
+                'removals': removal_plan(obsolete), 'retained': retained,
                 'foreign': role_skill_inventory(new_manifest, old['roles']),
                 'conflicts': conflicts, 'dependencies': dependencies,
                 'notices': ['legacy skills: baseline unknown; withheld'] if old['legacy_skills_unknown'] else [],
@@ -931,7 +1035,8 @@ def apply(home, proposal_path, decision=None, review=None, dependency_review=Non
     journal = {'schema': INSTALLATION_SCHEMA, 'status': 'prepared', 'team_id': old['team_id'], 'home': str(home),
                'record_before': encoded(raw), 'record_after': None, 'activity': observed,
                'decision': decision, 'semantic_review': review, 'dependency_review': dependency_review,
-               'proposal': str(path), 'files': [], 'retained_obsolete': obsolete_targets(proposal['obsolete'])}
+               'proposal': str(path), 'files': [], 'removed': [],
+               'retained_obsolete': proposal['retained']}
     # Back up all targets before the first target write. Back up metadata too.
     atomic(run / 'installation.before.json', raw, None)
     for index, entry in enumerate(proposal['entries']):
@@ -969,9 +1074,14 @@ def apply(home, proposal_path, decision=None, review=None, dependency_review=Non
         for entry in proposal['entries']:
             if fingerprint(entry['target']) != digest(decoded(entry['merged'])) or file_mode(entry['target']) != entry['mode']:
                 raise ValueError('Final target readback mismatch: ' + entry['target'])
+        # Deassigned Maker copies are removed inside the approved scope: backed up
+        # completely first, deleted, then read back. Unverifiable ones stay.
+        removal_backup = private_dir(run / 'removed')
+        for index, item in enumerate(proposal['removals']):
+            journal['removed'].append(remove_candidate(item, private_dir(removal_backup / str(index)), index))
         updated = dict(old, maker_commit=proposal['maker_commit'], maker_version=proposal['maker_version'],
                        confirmed_bindings=proposal['confirmed_bindings'], confirmed_values=proposal['confirmed_values'],
-                       managed=managed, last_run=str(run), retained_obsolete=obsolete_targets(proposal['obsolete']))
+                       managed=managed, last_run=str(run), retained_obsolete=proposal['retained'])
         updated_raw = json_bytes(updated)
         journal['record_after'] = encoded(updated_raw)
         # Persist recovery information before the metadata commit point.
@@ -996,7 +1106,9 @@ def apply(home, proposal_path, decision=None, review=None, dependency_review=Non
     return {'status': 'applied', 'team_id': old['team_id'], 'run': str(run),
             'installed_maker_version': old['maker_version'],
             'absorbed': {entry['target']: entry['absorbed'] for entry in proposal['entries'] if entry['absorbed']},
-            'retained_obsolete': obsolete_targets(proposal['obsolete']), 'notices': proposal['notices']}
+            'removed': [{'root': item['root'], 'kind': item['kind'], 'role': item['role'], 'skill': item['skill'],
+                         'state': item['state'], 'files': len(item['files'])} for item in journal['removed']],
+            'retained_obsolete': proposal['retained'], 'notices': proposal['notices']}
 
 
 def rollback(home, run, decision=None):
@@ -1052,8 +1164,16 @@ def rollback(home, run, decision=None):
             atomic(target, read(run / 'backup' / entry['backup']), actual, entry['mode'])
         if entry['before_hash'] is not None and (fingerprint(target) != entry['before_hash'] or file_mode(target) != entry['mode']):
             raise ValueError('Rollback readback failed: ' + target)
+    restored = []
+    removed_dir = run / 'removed'
+    if removed_dir.is_dir():
+        for candidate_dir in sorted(removed_dir.iterdir()):
+            receipt = candidate_dir / 'receipt.json'
+            if receipt.is_file():
+                restored.append(restore_candidate(json.loads(required_read(receipt)), removed_dir))
     atomic(state / 'installation.json', before, digest(current_raw))
-    result = {'status': 'rolled-back', 'team_id': current['team_id'], 'retained_additions': retained, 'activity': observed}
+    result = {'status': 'rolled-back', 'team_id': current['team_id'], 'retained_additions': retained,
+              'restored_removed': restored, 'activity': observed}
     atomic(run / 'rollback.json', json_bytes(result), None)
     return result
 

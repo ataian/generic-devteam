@@ -822,9 +822,11 @@ class UpdaterTests(unittest.TestCase):
             with self.subTest(role=role):
                 self.assertNotIn(old, text)
                 self.assertNotIn('DEMO_PASSWORD', text)
-        # The file helper deletes nothing; the companion retirement remains the operator's step.
-        self.assertTrue((Path(self.roles['coder']['home']) / 'skills/demo-handover/SKILL.md').is_file())
-        self.assertTrue((self.home / 'skills/dev-environment/references/requested-demo.md').is_file())
+        # The file helper removes the deassigned Maker copies with a complete backup.
+        self.assertFalse((Path(self.roles['coder']['home']) / 'skills/demo-handover/SKILL.md').exists())
+        self.assertFalse((self.home / 'skills/dev-environment/references/requested-demo.md').exists())
+        self.assertEqual({Path(item['root']).name for item in result['removed']},
+                         {'demo-handover', 'dev-environment'})
 
     def test_cli_redaction_swaps_only_the_rendered_literal(self):
         secret = 'Synthetic-Demo-Passphrase-9'
@@ -1094,64 +1096,35 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual((self.state / 'baselines' / entry['baseline']).read_bytes(), original)
         self.assertEqual(record['maker_commit'], self.git('rev-parse', 'HEAD').strip())
 
-    def test_same_name_environment_replacement_is_not_retired_after_install(self):
+    def test_same_name_environment_tree_is_removed_before_the_pinned_install(self):
         self.environment_311_installation()
-        record = u.load_record(self.home)[2]
         root = self.home / 'skills/dev-environment'
-        hashes = {entry['target']: entry['installed_hash'] for entry in record['managed']
-                  if entry['source'].startswith('skills/dev-environment/')}
         plan = self.proposal()
         proposal = json.loads(plan.read_text())
         candidates = {item['root']: item for item in proposal['obsolete'] if item['kind'] == 'tree'}
         self.assertEqual(candidates[str(root)]['state'], 'pristine')
         result = u.apply(self.home, plan, decision='proceed',
-                         review='Checked the 4.0.0 role and retirement scope',
+                         review='Checked the 4.0.0 role and removal scope',
                          dependency_review='Reviewed one-off adoption; no live team touched')
         self.assertEqual(result['status'], 'applied')
+        # The helper frees the path before the companion installs the pinned tree.
+        self.assertFalse(root.exists())
+        self.assertIn(str(root), [item['root'] for item in result['removed']])
 
-        # Replacement first: the old tree is no longer pristine; retirement must not run.
-        pinned = root / 'references/install.md'
-        pinned.parent.mkdir(parents=True, exist_ok=True)
-        pinned.write_text('pinned tree\n')
-        state, findings = u.candidate_state('tree', root, hashes)
-        self.assertEqual(state, 'extra-files')
-        self.assertTrue(any(finding.startswith('extra: ' + str(pinned)) for finding in findings))
-        self.assertTrue((root / 'references/requested-demo.md').is_file())
-
-        # Correct order: back up and retire the old tree, then install the staged same-name tree.
-        backup = self.root / 'environment-backup'
-        shutil.copytree(root, backup)
-        shutil.rmtree(root)
         stage = self.root / 'environment-stage'
-        stage.mkdir()
+        (stage / 'references').mkdir(parents=True)
         (stage / 'SKILL.md').write_text('pinned skill\n')
-        (stage / 'references').mkdir()
         (stage / 'references/install.md').write_text('pinned install\n')
         (stage / 'references/toolchain.md').write_text('pinned toolchain\n')
         shutil.copytree(stage, root)
         self.assertEqual((root / 'SKILL.md').read_text(), 'pinned skill\n')
         self.assertFalse((root / 'references/requested-demo.md').exists())
+        repeat = json.loads(self.proposal().read_text())
+        self.assertEqual([item['root'] for item in repeat['obsolete'] if item['kind'] == 'tree'], [])
 
-        # Interrupted replacement: old tree at quarantine, target absent; resume installs once.
-        quarantine = self.root / 'environment-quarantine'
-        shutil.rmtree(root)
-        shutil.copytree(backup, root)
-        root.rename(quarantine)
-        self.assertFalse(root.exists())
-        shutil.copytree(stage, root)
-        self.assertEqual((root / 'references/install.md').read_text(), 'pinned install\n')
-        self.assertTrue((quarantine / 'references/requested-demo.md').is_file())
-
-        # Guarded file rollback leaves later local project work untouched.
-        project = self.root / 'project'
-        project.mkdir()
-        later = project / 'local-note.md'
-        later.write_text('written after the adoption\n')
-        before = later.read_bytes()
-        restored = u.rollback(self.home, result['run'], decision='proceed')
-        self.assertEqual(restored['status'], 'rolled-back')
-        self.assertEqual(later.read_bytes(), before)
-        self.assertIn('read the `demo-handover` skill', (Path(self.roles['coder']['home']) / 'SOUL.md').read_text())
+        # Rollback refuses to overwrite the pinned install that took the path.
+        with self.assertRaisesRegex(ValueError, 'changed since update'):
+            u.rollback(self.home, result['run'], decision='proceed')
 
     def test_prototype_complete_tree_maps_only_to_planner(self):
         record = self.initialize()
@@ -1884,7 +1857,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(instruction.read_bytes(), b'# Later local work in team AGENTS.md\n')
         self.assertNotIn(str(instruction), rolled_back['retained_additions'])
 
-    def test_obsolete_file_is_retained_and_classified(self):
+    def test_obsolete_file_is_removed_and_classified(self):
         self.initialize()
         relative = 'skills/brownfield-feature-planning/references/project-retrospectives.md'
         (self.repo / relative).unlink()
@@ -1899,12 +1872,15 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(record['root'], str(self.home / 'skills/brownfield-feature-planning'))
         self.assertEqual(record['state'], 'pristine')
         self.assertEqual(record['findings'], [])
+        self.assertEqual([item['kind'] for item in data['removals']], ['file'])
         result = u.apply(self.home, plan, decision='proceed', review='checked')
         self.assertEqual(result['status'], 'applied')
-        self.assertTrue((self.home / relative).exists())
-        self.assertIn(target, result['retained_obsolete'])
+        self.assertFalse((self.home / relative).exists())
+        self.assertEqual(result['retained_obsolete'], [])
+        self.assertEqual([item['kind'] for item in result['removed']], ['file'])
+        self.assertTrue((self.home / 'skills/brownfield-feature-planning/SKILL.md').exists())
 
-    def test_pristine_obsolete_tree_is_classified_without_deletion(self):
+    def test_pristine_obsolete_tree_is_removed_with_complete_backup(self):
         installed = self.deassigned_reviewer_skill()
         plan = self.proposal()
         proposal = json.loads(plan.read_text())
@@ -1917,13 +1893,19 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(tree['targets'], sorted(installed))
         self.assertEqual(tree['state'], 'pristine')
         self.assertEqual(tree['findings'], [])
+        self.assertEqual([item['root'] for item in proposal['removals']], [tree['root']])
         result = u.apply(self.home, plan, decision='proceed', review='checked pristine reviewer candidate')
         self.assertEqual(result['status'], 'applied')
-        self.assertEqual(result['retained_obsolete'], sorted(installed))
+        self.assertEqual([item['root'] for item in result['removed']], [tree['root']])
+        self.assertEqual(result['removed'][0]['files'], len(installed))
+        self.assertEqual(result['retained_obsolete'], [])
         _, _, record = u.load_record(self.home)
-        self.assertEqual(record['retained_obsolete'], sorted(installed))
-        for target, content in installed.items():
-            self.assertEqual(Path(target).read_bytes(), content)
+        self.assertEqual(record['retained_obsolete'], [])
+        self.assertFalse(Path(tree['root']).exists())
+        backup = Path(result['run']) / 'removed' / '0'
+        stored = sorted(path.name for path in backup.iterdir() if path.name.isdigit())
+        self.assertEqual(stored, [str(index) for index in range(len(installed))])
+        self.assertTrue((backup / 'receipt.json').is_file())
 
     def test_obsolete_classification_is_stable_across_preparations(self):
         self.deassigned_reviewer_skill()
@@ -1942,13 +1924,20 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(Path(target).read_bytes(), installed[str(target)] + b'\nLate local edit.\n')
 
     def test_symlink_in_obsolete_tree_is_indeterminate(self):
-        self.deassigned_reviewer_skill()
+        installed = self.deassigned_reviewer_skill()
         root = Path(self.roles['reviewer']['home']) / 'skills/screenshot-to-code'
         (root / 'references/linked.md').symlink_to('/etc/hostname')
-        proposal = json.loads(self.proposal().read_text())
+        plan = self.proposal()
+        proposal = json.loads(plan.read_text())
         tree = next(item for item in proposal['obsolete'] if item['kind'] == 'tree')
         self.assertEqual(tree['state'], 'indeterminate')
         self.assertTrue(any('linked.md' in finding for finding in tree['findings']), tree['findings'])
+        self.assertEqual(proposal['removals'], [])
+        result = u.apply(self.home, plan, decision='proceed', review='checked unverifiable candidate')
+        self.assertEqual(result['status'], 'applied')
+        self.assertEqual(result['removed'], [])
+        self.assertEqual(result['retained_obsolete'], sorted(installed))
+        self.assertTrue(root.exists())
 
     def test_partially_missing_obsolete_tree_is_locally_modified(self):
         installed = self.deassigned_reviewer_skill()
@@ -1984,9 +1973,10 @@ class UpdaterTests(unittest.TestCase):
         result = u.apply(self.home, plan, decision='proceed', review='checked absent candidate')
         self.assertEqual(result['status'], 'applied')
         self.assertFalse(root.exists())
+        self.assertEqual([item['state'] for item in result['removed']], ['absent'])
 
-    def test_reviewer_deassignment_retains_installed_skills(self):
-        """The file helper retains trees; the required prose poststep is separate."""
+    def test_reviewer_deassignment_removes_installed_skills(self):
+        """Deassigned Maker copies leave the team; the run keeps a complete backup."""
         manifest_path = self.repo / 'manifest.json'
         manifest = json.loads(manifest_path.read_text())
         names = ('minimal-change-engineering', 'screenshot-to-code')
@@ -2049,16 +2039,38 @@ class UpdaterTests(unittest.TestCase):
                 self.assertTrue(any(finding.startswith('modified:') for finding in item['findings']))
                 self.assertTrue(any(finding.startswith('extra:') for finding in item['findings']))
         self.assertFalse(proposal['conflicts'])
-        result = u.apply(self.home, plan, decision='proceed', review='Checked retained reviewer equipment')
+        result = u.apply(self.home, plan, decision='proceed', review='Checked removed reviewer equipment')
         self.assertEqual(result['status'], 'applied')
+        self.assertEqual({item['skill'] for item in result['removed']}, set(names))
         _, _, record = u.load_record(self.home)
-        self.assertEqual(set(record['retained_obsolete']), managed_previous)
+        self.assertEqual(record['retained_obsolete'], [])
         self.assertFalse(managed_previous & {item['target'] for item in record['managed']})
-        for target, content in previous.items():
-            self.assertEqual(Path(target).read_bytes(), content)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertFalse((reviewer / 'skills' / name).exists())
+        for name in ('graphify', 'codebase-memory'):
+            self.assertEqual((reviewer / 'skills' / name / 'SKILL.md').read_bytes(),
+                             b'Locally adapted upstream fixture.\n')
         for target, content in unaffected.items():
             self.assertEqual(Path(target).read_bytes(), content)
         self.assertEqual(setup_path.read_bytes(), setup_before)
+        backed_up = [path.read_bytes() for directory in (Path(result['run']) / 'removed').iterdir()
+                     for path in directory.iterdir()]
+        self.assertIn(b'Learned local rule.\n', backed_up)
+
+    def test_removed_tree_is_restored_by_rollback(self):
+        installed = self.deassigned_reviewer_skill()
+        root = Path(self.roles['reviewer']['home']) / 'skills/screenshot-to-code'
+        modes = {str(path): u.file_mode(path) for path in root.rglob('*') if path.is_file()}
+        plan = self.proposal()
+        result = u.apply(self.home, plan, decision='proceed', review='checked removal before rollback')
+        self.assertFalse(root.exists())
+        rolled_back = u.rollback(self.home, result['run'], decision='proceed')
+        self.assertEqual(rolled_back['status'], 'rolled-back')
+        self.assertEqual(rolled_back['restored_removed'], [str(root)])
+        for target, content in installed.items():
+            self.assertEqual(Path(target).read_bytes(), content)
+            self.assertEqual(u.file_mode(Path(target)), modes[target])
 
     def test_initial_record_rejects_profile_id_drift(self):
         path = self.state / 'setup.md'
