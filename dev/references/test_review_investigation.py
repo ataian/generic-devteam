@@ -8,12 +8,14 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skill" / "references"))
 from render_text import render_role, role_fields
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 SOURCE = "templates/roles/reviewer.SOUL.md.template"
 
 

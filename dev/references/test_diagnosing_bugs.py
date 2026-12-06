@@ -11,7 +11,7 @@ import unittest
 
 from test_retro import YAML_SAFE_LOAD
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 SKILL = "skills/diagnosing-bugs/"
 FILES = {"SKILL.md", "README.md", "LICENSE", "NOTICE.md", "references/method.md"}
 REVISION = "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d"

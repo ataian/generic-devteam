@@ -10,9 +10,10 @@ import tempfile
 import textwrap
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skill" / "references"))
 from render_text import render_role, role_fields
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 REASONING_FIELDS = {
     "planner": set(),
@@ -28,15 +29,18 @@ class CacPortabilityTests(unittest.TestCase):
         manifest = json.loads((root / "manifest.json").read_text())
         for legacy in ("tas", "caveman", "caveman-review"):
             self.assertNotIn(legacy, manifest["upstream_components"])
-        for relative in ("references/cac-authoring.md", "templates/team-codex-AGENTS.md"):
-            self.assertIn(relative, manifest["files"])
-            self.assertTrue((root / relative).is_file())
+        self.assertIn("templates/team-codex-AGENTS.md", manifest["files"])
+        self.assertTrue((root / "templates/team-codex-AGENTS.md").is_file())
+        # 8.0.0: the authoring standard is workshop material and is not delivered.
+        self.assertNotIn("references/cac-authoring.md", manifest["files"])
+        self.assertFalse((root / "references/cac-authoring.md").exists())
+        self.assertIn("cac-authoring.md", (root / "README.md").read_text())
         if checkout:
-            self.assertIn("cac-authoring.md", (root / "AGENTS.md").read_text())
-        for relative in ("README.md", "references/development-verification.md", "HERMES.md"):
-            path = root / relative
-            if relative != "HERMES.md" or path.exists():  # repository-only Hermes entrypoint
-                self.assertIn("cac-authoring.md", path.read_text())
+            repo = root.parent
+            self.assertTrue((repo / "dev/references/cac-authoring.md").is_file())
+            for relative in ("AGENTS.md", "dev/AGENTS.md", "dev/HERMES.md",
+                             "dev/references/development-verification.md"):
+                self.assertIn("cac-authoring.md", (repo / relative).read_text())
 
     def test_authoring_contract_is_project_owned(self):
         self.check_source_contract(ROOT, checkout=True)

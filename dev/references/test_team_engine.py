@@ -2,12 +2,14 @@
 from contextlib import ExitStack
 import json
 import os
+import sys
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skill" / "references"))
 try:
     from team_engine import Engine, launcher_snapshot
 except ModuleNotFoundError as error:

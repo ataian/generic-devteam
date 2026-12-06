@@ -15,7 +15,7 @@ except ImportError:
     YAML_SAFE_LOAD = yaml.safe_load
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 PACKAGE = ROOT / "skills/retro"
 EXPECTED_FILES = {
     "SKILL.md", "README.md", "LICENSE", "NOTICE.md", "references/method.md",

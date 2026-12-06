@@ -260,9 +260,24 @@ def atomic(path, data, expected, mode=0o600):
             os.unlink(temporary)  # Only this invocation's temporary file.
 
 
+def package_prefix(repo, commit):
+    """Where the shipped package sits in a commit: 8.0.0 moved it under skill/.
+
+    The prefix applies to reading from the commit only. Install targets and stored
+    source values stay package-relative, so an update from either layout lands in the
+    same places and an old record keeps verifying.
+    """
+    for prefix in ('', 'skill/'):
+        probe = subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
+                                commit + ':' + prefix + 'manifest.json'], capture_output=True)
+        if probe.returncode == 0:
+            return prefix
+    raise ValueError('No package manifest in commit ' + commit)
+
+
 def source_mode(repo, commit, source):
     safe_relative(source)
-    mode = git(repo, 'ls-tree', commit, '--', source).decode().split(' ', 1)[0]
+    mode = git(repo, 'ls-tree', commit, '--', package_prefix(repo, commit) + source).decode().split(' ', 1)[0]
     if mode not in ('100644', '100755'):
         raise ValueError('Source is missing, symlink or non-regular: ' + source)
     return 0o700 if mode == '100755' else 0o600
@@ -270,7 +285,7 @@ def source_mode(repo, commit, source):
 
 def blob(repo, commit, source):
     source_mode(repo, commit, source)
-    return git(repo, 'show', commit + ':' + source)
+    return git(repo, 'show', commit + ':' + package_prefix(repo, commit) + source)
 
 
 def check_roles(roles, home=None):
@@ -347,7 +362,9 @@ def desired(repo, commit, roles, values, souls_only=False, bindings=None):
             if '/' in name or skill['skill_path'] != f'skills/{name}/SKILL.md':
                 raise ValueError('Unsupported skill root')
             root = f'skills/{name}/'
-            sources = git(repo, 'ls-tree', '-r', '--name-only', commit, '--', root).decode().splitlines()
+            prefix = package_prefix(repo, commit)
+            sources = [line[len(prefix):] for line in
+                       git(repo, 'ls-tree', '-r', '--name-only', commit, '--', prefix + root).decode().splitlines()]
             if root + 'SKILL.md' not in sources:
                 raise ValueError('Skill has no entry point: ' + name)
             for harness, targets in skill['targets'].items():

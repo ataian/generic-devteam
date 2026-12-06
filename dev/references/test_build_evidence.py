@@ -9,7 +9,7 @@ import unittest
 
 from test_brownfield_planning import local_links
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 SKILL = ROOT / "skills/build-evidence"
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 

@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
@@ -26,9 +26,7 @@
     "README.md",
     "SKILL.md",
     "references/bind_recovery.py",
-    "references/cac-authoring.md",
     "references/code-analysis.md",
-    "references/development-verification.md",
     "references/integrations.md",
     "references/kanban-block-triage-escalation.md",
     "references/main-agent-wrapper.md",

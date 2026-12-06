@@ -14,7 +14,7 @@ except ImportError:
     YAML_SAFE_LOAD = yaml.safe_load
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 MANIFEST = __import__("json").loads((ROOT / "manifest.json").read_text())
 SKILL = ROOT / "skills/devteam-cleanup/SKILL.md"
 

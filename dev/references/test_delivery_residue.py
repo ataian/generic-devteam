@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 
 # This module is repository evidence, not part of the delivered set; it carries

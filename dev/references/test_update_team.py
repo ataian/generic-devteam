@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skill" / "references"))
 import update_team as u
 
 
@@ -26,7 +27,7 @@ class UpdaterTests(unittest.TestCase):
         cls.repo.mkdir()
         cls.image = directory / 'image'
         cls.image.mkdir()
-        original = Path(__file__).resolve().parents[1]
+        original = Path(__file__).resolve().parents[2] / 'skill'
         for name in ['templates', 'skills', 'references']:
             shutil.copytree(original / name, cls.repo / name, ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copy(original / 'manifest.json', cls.repo)
@@ -369,7 +370,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(json.loads(self.proposal().read_text())['settings'], manifest['settings'])
 
     def historical_installation(self, commit, legacy=False):
-        original = Path(__file__).resolve().parents[1]
+        original = Path(__file__).resolve().parents[2]
         self.git('fetch', '-q', str(original), commit)
         setup_path = self.state / 'setup.md'
         setup = u.setup_data(self.state)
@@ -410,7 +411,7 @@ class UpdaterTests(unittest.TestCase):
 
     def environment_311_installation(self):
         """Exact 3.1.1 source fixture, including the old owned demo/environment trees."""
-        original = Path(__file__).resolve().parents[1]
+        original = Path(__file__).resolve().parents[2]
         self.git('fetch', '-q', str(original), self.OLD_311)
         self.assertEqual(u.package_version(self.repo, self.OLD_311), '3.1.1')
         setup = u.setup_data(self.state)
@@ -427,7 +428,7 @@ class UpdaterTests(unittest.TestCase):
         """One-off migration: real prepare/apply drops the value; the operator output never shows it."""
         self.environment_311_installation()
         old = 'Synthetic-Demo-Passphrase-9'
-        script = Path(__file__).with_name('update_team.py')
+        script = Path(__file__).resolve().parents[2] / 'skill/references/update_team.py'
 
         def cli(*arguments):
             result = subprocess.run([sys.executable, '-B', str(script), '--repo', str(self.repo), *arguments],
@@ -1217,7 +1218,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertFalse((self.state / 'runs').exists())
 
     def test_delivered_package_versions_agree(self):
-        root = Path(__file__).resolve().parents[1]
+        root = Path(__file__).resolve().parents[2] / 'skill'
         manifest = json.loads((root / 'manifest.json').read_text())
         import re
         match = re.search(r'^version: (.+)$', (root / 'SKILL.md').read_text(), re.MULTILINE)

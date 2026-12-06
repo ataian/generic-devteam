@@ -12,7 +12,7 @@ except ImportError:
     import yaml
     yaml_load = yaml.safe_load
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] / "skill"  # package root, repo is two levels up
 PACKAGE = ROOT / "skills/prototype"
 FILES = {"SKILL.md", "LOGIC.md", "UI.md", "NOTICE.md", "LICENSE"}
 

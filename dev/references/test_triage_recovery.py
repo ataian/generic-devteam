@@ -19,7 +19,8 @@ try:
 except ImportError:
     native = None
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'skills/brownfield-feature-planning/scripts/recover_triage.py'
+PACKAGE = Path(__file__).resolve().parents[2] / 'skill'
+SCRIPT = PACKAGE / 'skills/brownfield-feature-planning/scripts/recover_triage.py'
 
 
 @unittest.skipIf(native is None, 'Installed Hermes Python required for native recovery tests')

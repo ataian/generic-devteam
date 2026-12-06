@@ -49,7 +49,7 @@ Dies ist eine Anleitung für den künftigen Nutzer, keine Aufforderung, beim Les
 oder Bauen des Pakets ein Setup auszuführen.
 
 1. Obtain the complete package tree from the repository root or a separately authorized archive.
-   Use `manifest.json` and the exact inventory in `manifest.files`: entry, README, legal files, references (including `references/cac-authoring.md`), templates and complete own skills.
+   Use `manifest.json` and the exact inventory in `manifest.files`: entry, README, legal files, references, templates and complete own skills.
    Exclude checkout-only `AGENTS.md` at the root and `references/test_*.py`, plus repository-only `docs/`, `HERMES.md`, Git metadata, `.gitignore`, and `vortrag/` from package accounting and installation.
    See [NOTICE](NOTICE.md) and [Sources](references/upstream-sources.md) for provenance and licenses.
 2. Ermittle das tatsächliche Home des Hermes-Profils, in dem du den Maker aufrufen
@@ -182,7 +182,7 @@ The completion statement requires the private installation marker and pristine p
 
 ## Maker development and review
 
-For instruction changes and reviews, use [CAC authoring](references/cac-authoring.md). The rendered role instructions and team-local Codex instructions carry the writing rules where each agent works.
+For instruction changes and reviews, use the CAC authoring standard in the Maker repository under `dev/references/cac-authoring.md`; it is workshop material and not part of the delivered package. The rendered role instructions and team-local Codex instructions carry the writing rules where each agent works.
 
 For explicitly requested authoring/review or separately commissioned behavioral qualification,
 use [Development verification](references/development-verification.md).

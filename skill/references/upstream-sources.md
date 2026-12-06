@@ -38,7 +38,7 @@ The Reviewer SOUL owns proportional Spec/technical-quality investigation. Keep n
 
 [TAS 1.2.0](https://github.com/ataian/tas) at `fe3a7d251518b793fedaec3041558c2840b4c796` was the Maker authoring baseline, including writing-for-agents and addition reconciliation.
 Its complete standalone entrypoint, `references/`, provenance and `third_party/` legal files remain upstream.
-For current Maker instruction authoring and review, read [Compact Artifact Contract](cac-authoring.md).
+For current Maker instruction authoring and review, read the Compact Artifact Contract in the Maker repository under `dev/references/cac-authoring.md`; it is workshop material and not part of the delivered package.
 
 <a id="caveman"></a>
 <a id="caveman-review"></a>
