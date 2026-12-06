@@ -152,5 +152,5 @@ Code-analysis setup checks installed assets, bindings and connection/configurati
 availability, generated bindings and the versioned installation baseline.
 Report **Team configured; setup outputs verified** only when those outputs are complete.
 Configuration and file evidence do not prove live behavior or project readiness.
-[Development verification](references/development-verification.md) is separately triggered by Maker authoring/review or commissioned qualification.
+Development verification lives with the Maker sources (`dev/references/development-verification.md`) and is separately triggered by Maker authoring/review or commissioned qualification.
 This notice does not claim an independent review, live rollout, or export of the current revision.

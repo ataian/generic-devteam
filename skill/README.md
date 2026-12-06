@@ -185,6 +185,6 @@ The completion statement requires the private installation marker and pristine p
 For instruction changes and reviews, use the CAC authoring standard in the Maker repository under `dev/references/cac-authoring.md`; it is workshop material and not part of the delivered package. The rendered role instructions and team-local Codex instructions carry the writing rules where each agent works.
 
 For explicitly requested authoring/review or separately commissioned behavioral qualification,
-use [Development verification](references/development-verification.md).
+use the development verification recipe in the Maker repository (`dev/references/development-verification.md`).
 Its package, renderer, updater and recovery regressions are development checks, not per-team setup duties.
 Package tests do not prove live behavior, runtime reload, or independent review.
