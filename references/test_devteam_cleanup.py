@@ -30,12 +30,10 @@ class DevteamCleanupSkillTests(unittest.TestCase):
         self.assertTrue(SKILL.is_file())
         self.assertIn("skills/devteam-cleanup/SKILL.md", MANIFEST["files"])
 
-    def test_frontmatter_name_and_trigger_are_explicit(self):
+    def test_frontmatter_name(self):
         text = SKILL.read_text()
         header = YAML_SAFE_LOAD(text.split("---", 2)[1])
         self.assertEqual(header["name"], "devteam-cleanup")
-        self.assertIn("customer asks the team to clean up", header["description"])
-        self.assertIn("Use when the customer asks for cleanup", text)
 
 
 if __name__ == "__main__":

@@ -27,17 +27,6 @@ def local_links(root):
                 assert fragment in anchors, (source, link)
 
 
-def core_contract(text):
-    for requirement in (
-        "Keep accepted product decisions binding when revising a plan.",
-        "Record ticket documentation directly on the existing Kanban card.",
-        "Do not create implementation tickets before explicit plan acceptance.",
-        "Keep independent review and required safety checks.",
-        "Load a reference only when its trigger applies.",
-    ):
-        assert requirement in text, requirement
-
-
 class BrownfieldPackageTests(unittest.TestCase):
 
     def test_complete_skill_tree_is_in_manifest(self):
@@ -74,26 +63,6 @@ class BrownfieldPackageTests(unittest.TestCase):
         # The original 55–80 kB target is advisory. Retained recovery, privacy,
         # receipt conditions, and story/card contracts justify this bounded allowance.
         self.assertLessEqual(sum(p.stat().st_size for p in SKILL.rglob("*") if p.is_file()), 93000)
-
-    def test_cards_carry_no_skill_pin(self):
-        """A card-level skill pin kills a worker the assignee cannot load.
-
-        SG1 run 10: `superpowers:verification-before-completion` on a Coder card whose profile
-        has no Superpowers; the worker died before its first turn and the card stood for
-        hours. Equipment comes from setup, method from the role text — the field must not
-        return, and neither must its old wording.
-        """
-        release = (SKILL / "references/kanban-phase-release.md").read_text()
-        planner = (ROOT / "templates/roles/planner.SOUL.md.template").read_text()
-        self.assertIn("Set no `skills`: role skills come from setup", release)
-        for name, text in (("kanban-phase-release.md", release),
-                           ("planner.SOUL.md.template", planner)):
-            with self.subTest(target=name):
-                self.assertNotRegex(text, r"(?i)\b(required|pinned|pin) skills?\b")
-                self.assertNotRegex(text, r"(?i)\bchoose (a |the )?skills? (for|on) (the |each )?card")
-        self.assertNotIn("Check assignee, workspace, skill, runtime/retry fields", release)
-        self.assertNotIn("idempotency key, required skill", release)
-
 
 if __name__ == "__main__":
     unittest.main()

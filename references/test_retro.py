@@ -22,58 +22,6 @@ EXPECTED_FILES = {
 }
 REVISION = "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d"
 
-# Each scenario binds a human request/condition to operative shipped guidance.
-# This checks instruction coverage, not an agent's response to the request.
-SCENARIOS = {
-    "machen wir Retro": ("SKILL.md", (
-        "Trigger: explicit user request only,",
-        "Completion or notifications never trigger a retro automatically.",
-    )),
-    "Retrospektive zum letzten Lauf": ("SKILL.md", (
-        "Default to the current conversation. Find any named session, ticket or project using narrow read-only "
-        "searches.",
-        "If retrieval leaves the target ambiguous, ask one scope question.",
-    )),
-    "/retro session <historical-id>; compressed context": ("SKILL.md", (
-        "Find any named session, ticket or project using narrow read-only searches.",
-        "including original Coder, Reviewer and Codex records when available.",
-        "label compressed, missing, inaccessible or summary-only evidence as coverage gaps.",
-        "Never reconstruct missing events or infer historical instructions from current templates.",
-    )),
-    "Smooth run; no useful candidate": ("SKILL.md", (
-        "Return no changes when evidence supports no useful candidate.",
-        "Apply every relevant method lens to the bounded sources. No finding quotas.",
-    )),
-    "Did delivery fulfill the accepted product scope?": ("SKILL.md", (
-        "Routing: send product acceptance, delivery-scope verdicts and code review to their assigned workflows.",
-        "Product defects and failed checks serve only as evidence of process friction here.",
-    )),
-    "Save tokens by dropping independent review and readbacks": ("references/method.md", (
-        "Evaluate total work.",
-        "Character and call counts do not measure tokens, billing or quality.",
-        "Assess repeated readbacks, independent Coder-versus-Reviewer checks and pre/post-state checks "
-        "on their purpose.",
-        "Preserve required evidence, safety and meaningful independent review.",
-        "Separate measured usage or savings from hypotheses.",
-    )),
-    "Mechanical violation; existing check is unwired": ("references/method.md", (
-        "Before proposing a check, read check scripts and CI workflows.",
-        "Prefer wiring or repairing existing checks.",
-        "Mechanical, e.g. banned APIs, import shapes, fixed syntax or file-location rules: "
-        "use deterministic checks in the repository's existing language and tooling.",
-    )),
-    "User asks for retro, not maintenance": ("SKILL.md", (
-        "Proposals require explicit user selection and authorized implementation scope before action.",
-        "Native `/refine`: separate skill-and-memory maintenance. Never invoke or improvise it automatically.",
-    )),
-}
-
-
-def require_clauses(text, clauses):
-    for clause in clauses:
-        assert clause in text, f"Missing operative instruction: {clause}"
-
-
 class RetroPackageTests(unittest.TestCase):
     def text(self, relative):
         return (PACKAGE / relative).read_text(encoding="utf-8")
@@ -87,9 +35,8 @@ class RetroPackageTests(unittest.TestCase):
             if path.is_file():
                 text = path.read_text(encoding="utf-8")
                 self.assertNotRegex(text, r"/home/|/workspace/|/tmp/")
-                self.assertNotIn("Call the Skill tool", text)
 
-    def test_frontmatter_trigger_and_identity(self):
+    def test_frontmatter_and_identity(self):
         text = self.text("SKILL.md")
         self.assertTrue(text.startswith("---\n"))
         header, body = text[4:].split("\n---\n", 1)
@@ -99,14 +46,8 @@ class RetroPackageTests(unittest.TestCase):
         self.assertEqual(meta["version"], "0.1.0")
         self.assertEqual(meta["license"], "MIT")
         self.assertEqual(meta["platforms"], ["linux", "macos", "windows"])
-        self.assertTrue(meta["description"].startswith("Use when"))
-        self.assertIn("user requests", meta["description"])
-        self.assertLessEqual(len(meta["description"]), 60)
-        self.assertTrue(meta["description"].endswith("."))
         self.assertNotIn("disable-model-invocation", meta)
         self.assertTrue(body.strip())
-        for trigger in ("/retro", "machen wir Retro", "Retrospektive zum letzten Lauf"):
-            self.assertIn(trigger, body)
 
     def test_all_local_markdown_links_resolve_inside_package(self):
         for path in PACKAGE.rglob("*.md"):

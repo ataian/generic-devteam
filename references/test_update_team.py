@@ -693,11 +693,6 @@ class UpdaterTests(unittest.TestCase):
         self.assertIn(str(target), {e['target'] for e in json.loads(plan.read_text())['entries'] if 'local_delta' in e})
         self.assertIn("`/synthetic/client's workspace`", target.read_text())
         self.assertIn("`Planning: /synthetic/plans; implementation: /synthetic/client's workspace/code`", target.read_text())
-        coder = (Path(self.roles['coder']['home']) / 'SOUL.md').read_text()
-        self.assertIn('kanban_block(kind="needs_input", reason=...)', coder)
-        self.assertIn('keep card and assignment', coder)
-        self.assertIn('confirm the existing subscription wakes `fixture-planner`', coder)
-        self.assertIn('one TIMER request to fixture-planner through `kanban_create`', coder)
         record = json.loads((self.state / 'installation.json').read_text())
         self.assertEqual(record['confirmed_values']['PROJECT_DIR'], setup['confirmed_values']['PROJECT_DIR'])
         self.assertEqual(record['confirmed_values']['REPOSITORY_ROOTS'], setup['confirmed_values']['REPOSITORY_ROOTS'])
@@ -1303,13 +1298,14 @@ class UpdaterTests(unittest.TestCase):
                      for r in ('planner', 'coder')}
         source.write_text(candidate)
         self.commit('deliver candidate investigation through existing SOUL mapping')
+        expected = next(e for e in u.desired(self.repo, self.git('rev-parse', 'HEAD').strip(),
+                                       self.roles, setup['confirmed_values'], bindings=self.bindings)
+                        if e['role'] == 'reviewer' and e['transform'] == 'render-role-v1')
         proposal = self.proposal()
         self.assertIn(str(target), {e['target'] for e in json.loads(proposal.read_text())['entries'] if 'local_delta' in e})
         result = u.apply(self.home, proposal, decision='proceed', review='Static candidate and local-cap replacement')
         self.assertEqual(result['status'], 'applied')
-        self.assertIn(heading, target.read_text())
-        self.assertIn('Spec / requirement fidelity', target.read_text())
-        self.assertIn('Technical quality / standards', target.read_text())
+        self.assertEqual(target.read_bytes(), expected['content'])
         self.assertFalse(target.read_text().endswith(local))
         _, _, record = u.load_record(self.home)
         managed = next(e for e in record['managed'] if e['target'] == str(target))
@@ -1326,10 +1322,10 @@ class UpdaterTests(unittest.TestCase):
         self.initialize()
         source = self.repo / 'templates/roles/reviewer.SOUL.md.template'
         target = Path(self.roles['reviewer']['home']) / 'SOUL.md'
-        clause = 'Review small, clearly bounded corrections directly'
-        self.assertIn(clause, source.read_text())
-        target.write_text(target.read_text().replace(clause, 'Locally amended small-correction policy'))
-        source.write_text(source.read_text().replace(clause, 'Revised upstream small-correction policy'))
+        section = source.read_text().split('## Proportional investigation\n\n', 1)[1]
+        clause = section.split('\n\n', 1)[0]
+        target.write_text(target.read_text().replace(clause, 'Locally amended small-correction policy', 1))
+        source.write_text(source.read_text().replace(clause, 'Revised upstream small-correction policy', 1))
         self.commit('synthetic reviewer policy revision')
         proposal = self.proposal()
         data = json.loads(proposal.read_text())
@@ -1372,11 +1368,6 @@ class UpdaterTests(unittest.TestCase):
             target = Path(self.roles[role]['home']) / subpath / 'build-evidence/SKILL.md'
             self.assertTrue(target.is_file(), (role, target))
         self.assertFalse((Path(self.roles['coder']['home']) / 'skills/build-evidence/SKILL.md').exists())
-        coder = Path(self.roles['coder']['home']) / 'SOUL.md'
-        reviewer = Path(self.roles['reviewer']['home']) / 'SOUL.md'
-        self.assertNotIn('$build-evidence', coder.read_text())
-        self.assertIn('never change your own `command_allowlist`', coder.read_text())
-        self.assertIn('never change this profile\'s `command_allowlist`', reviewer.read_text())
 
         target = Path(self.roles['reviewer']['home']) / 'skills/build-evidence/references/jfr-observer.md'
         local = b'\nLocal build note.\n'

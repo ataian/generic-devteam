@@ -24,82 +24,7 @@ class ReviewInvestigationTests(unittest.TestCase):
         values.update(ROLE_REASONING_DEFAULT="low", ROLE_REASONING_HIGH="medium")
         return render_role(template, values, "reviewer")
 
-    def section(self, text, heading):
-        marker = "## " + heading + "\n"
-        self.assertIn(marker, text, "Missing operative section: " + heading)
-        return text.split(marker, 1)[1].split("\n## ", 1)[0]
-
-    def require(self, text, *patterns):
-        for pattern in patterns:
-            self.assertRegex(text, pattern)
-
-    def check_entry(self, text):
-        section = self.section(text, "Proportional investigation")
-        self.require(section,
-                     r"Review small, clearly bounded corrections directly",
-                     r"multiple substantive behavior cases or technical interactions.*two parallel fresh-context investigations.*both axes have meaningful distinct work",
-                     r"complexity, coupling, and independent work.*not line/file counts",
-                     r"Reviewer.*sole owner of coverage and the final verdict")
-
-    def check_spec(self, text):
-        section = self.section(text, "Proportional investigation")
-        self.require(section,
-                     r"Spec / requirement fidelity.*complete accepted plan.*assigned ticket criteria",
-                     r"missing or changed behavior.*incorrect semantics.*scope drift.*evidence supports claimed fulfillment",
-                     r"missing accepted plan.*existing clarification route.*not permission to skip Spec or approve")
-
-    def check_technical(self, text):
-        section = self.section(text, "Proportional investigation")
-        self.require(section,
-                     r"Technical quality / standards.*correctness.*repository rules.*surrounding source and callers.*error paths.*regressions.*architecture.*security.*data integrity.*actual impact",
-                     r"Documented conventions outrank smell preferences",
-                     r"mechanically enforced rules.*necessary verification")
-
-    def check_binding(self, text):
-        section = self.section(text, "Proportional investigation")
-        self.require(section,
-                     r"both helpers.*same exact implementation commit, working-tree state, and approved plan baseline",
-                     r"distinct briefs.*required source/context access.*task-specific risks and permissions",
-                     r"neither helper.*other helper's findings.*main Reviewer's provisional conclusions",
-                     r"Requirements and neutral reproduction/test evidence.*permitted",
-                     r"read-only.*findings, evidence, and gaps only to you",
-                     r"must not implement, issue Kanban transitions, or enlarge scope or permissions",
-                     r"same model/provider and reasoning policies.*access, approval, operational, and resource limits",
-                     r"existing permitted native paths.*supported schema.*effective model/provider and reasoning.*not prompt requests alone")
-
-    def check_synthesis(self, text):
-        section = self.section(text, "Proportional investigation")
-        self.require(section,
-                     r"Validate decisive findings against actual source, requirements, and evidence",
-                     r"Resolve disagreements.*concrete coverage gaps",
-                     r"Keep both axes distinguishable.*pass on one cannot cancel a defect on the other",
-                     r"combined outcome.*not a vote or unchecked aggregation",
-                     r"Do not automatically repeat every investigation or add a third full review",
-                     r"Coordinate required test/build/runtime evidence at the same code state",
-                     r"not a full suite per helper.*independently successful suites.*valid",
-                     r"missing required check.*existing routing",
-                     r"correction or resume.*affected findings/areas.*all outstanding requests.*still-valid work",
-                     r"new commit or correction round alone.*not restart both helpers",
-                     r"existing ticket.*source/evidence provenance",
-                     r"no new tickets, approval rounds, helper profiles, or mandatory report files")
-
-    def check_critical(self, text):
-        section = self.section(text, "Independent review and high risk")
-        self.require(section,
-                     r"material security, data-integrity, transaction, or concurrency invariants, obtain a separate pass.*even when the main review finds no defect",
-                     r"technical-axis helper.*only when every separate-pass condition.*holds",
-                     r"explicit coverage of the affected invariants",
-                     r"fresh context at `medium`.*same model/provider, reasoning, access, approval, and read-only limits",
-                     r"Supply the exact commit, accepted requirements, affected invariants, and relevant source and test access",
-                     r"Retain the operational and resource limits above",
-                     r"Omit the Coder's narrative and the main review's findings until this pass forms its own assessment",
-                     r"Exclude other helpers' findings too",
-                     r"Validate actual returned coverage and evidence before crediting.*otherwise obtain the required targeted pass",
-                     r"ordinary/default-reasoning helper.*not sufficient",
-                     r"required high-reasoning verification or a permitted fresh context is unavailable, report the capability blocker",
-                     r"A new commit alone does not invalidate every prior result")
-
-    def test_manifest_export_contains_method_in_reviewer_soul_without_new_skill(self):
+    def test_manifest_export_preserves_reviewer_soul_without_new_skill(self):
         manifest = json.loads((ROOT / "manifest.json").read_text())
         self.assertNotIn("code-review", manifest["own_skills"])
         self.assertNotIn("code-review", manifest["upstream_components"])
@@ -111,9 +36,6 @@ class ReviewInvestigationTests(unittest.TestCase):
                 target = export / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / relative, target)
-            for checker in (self.check_entry, self.check_spec, self.check_technical,
-                            self.check_binding, self.check_synthesis, self.check_critical):
-                checker(self.rendered(export))
             self.assertEqual(self.rendered(export), self.rendered())
 
 

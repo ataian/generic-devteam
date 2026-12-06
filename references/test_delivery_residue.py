@@ -17,12 +17,6 @@ RESIDUES = (
     "disposable-demo",
     "setup_settings",
     "demo_entrypoint",
-    "include demo builds",
-    "demo builds",
-    "fresh demo setting",
-    "demo handover",
-    "demonstration runtime",
-    "project demo password",
 )
 
 

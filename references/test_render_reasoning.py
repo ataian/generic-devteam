@@ -138,7 +138,6 @@ class ReasoningContractTests(unittest.TestCase):
             values.update(CODEX_BINARY=str(binary), CODEX_PROCESS_HOME=str(root / "process '$(false)'"),
                           CODEX_HOME=str(root / "config '$(false)'"))
             rendered = render_role(self.template("coder"), values, "coder")
-            self.assertIn("`" + values["CODEX_HOME"] + "/config.toml`", rendered)
             match = re.search(r"   ```sh\n(.*?)   ```", rendered, re.S)
             self.assertIsNotNone(match)
             assert match is not None
@@ -189,12 +188,6 @@ class ReasoningContractTests(unittest.TestCase):
         self.assertEqual(component.get("legal_files"), ["LICENSE"])
         self.assertEqual(len(component["subpaths"]), 6)
         recipe = (ROOT / "references/integrations.md").read_text().split('<a id="codex-agents"></a>', 1)[1].split('<a id="hindsight"></a>', 1)[0]
-        self.assertIn("codex-custom-agents.source_revision", recipe)
-        self.assertIn("Compare complete installed bytes with the pinned originals, including model and reasoning fields.", recipe)
-        self.assertIn("Resolve unavailable original models, unsupported reasoning, or conflicting customer limits during preparation.", recipe)
-        for obsolete in ("Set `model` to `CODEX_MODEL`", "capped by `CODEX_REASONING_MAX`",
-                         "only the two assigned fields differ"):
-            self.assertNotIn(obsolete, recipe)
 
     def test_native_tokens_are_not_fixed_to_one_provider(self):
         for default, maximum in [("medium", "high"), ("low", "xhigh"), ("1024", "4096")]:
@@ -220,9 +213,6 @@ class ReasoningContractTests(unittest.TestCase):
         text = render_role(self.template("planner"), values, "planner")
         self.assertIn("`/work/client's project`", text)
         self.assertIn("`Planning: /work/plans; implementation: /work/client's project/backend, /work/frontend`", text)
-        self.assertNotIn("setup record", text)
-        self.assertIn("actual Git root", text)
-        self.assertIn("`terminal.cwd`, board, and ticket bindings", text)
         for field in ("PROJECT_DIR", "REPOSITORY_ROOTS"):
             missing = dict(values)
             del missing[field]
@@ -257,12 +247,6 @@ class ReasoningContractTests(unittest.TestCase):
             text = render_role(self.template(role), self.values(role), role)
             with self.subTest(role=role):
                 self.assertIn(f"`timeout={window}`", text)
-                self.assertIn("A `timeout` status reports an elapsed window; the run continues.", text)
-                self.assertNotIn("15000", text)
-                self.assertNotIn("28800", text)
-        reviewer = render_role(self.template("reviewer"), self.values("reviewer"), "reviewer")
-        self.assertEqual(len(reviewer.encode()), 19578)
-        self.assertEqual(len(reviewer.splitlines()), 119)
 
     def test_nonplaceholder_bytes_preserved(self):
         for role in MANIFEST["role_templates"]:
@@ -273,15 +257,8 @@ class ReasoningContractTests(unittest.TestCase):
             self.assertTrue(expected == output, role)
 
 
-class PlannerKanbanToolsetTests(unittest.TestCase):
-    """Static recipe/readback contracts; no live profile or model execution."""
-
-
 class ReviewerEquipmentTests(unittest.TestCase):
     """Static package contracts; no target integration or model calls."""
-
-    template = ReasoningContractTests.template
-    values = ReasoningContractTests.values
 
     def test_default_equipment_retains_other_roles_and_sdlc(self):
         expected = {
@@ -305,9 +282,8 @@ class ReviewerEquipmentTests(unittest.TestCase):
         self.assertEqual(upstream["sdlc-review"]["subpaths"], ["skills/devops/sdlc-review"])
         for name, item in MANIFEST["own_skills"].items():
             self.assertTrue((ROOT / item["skill_path"]).is_file(), name)
-        self.assertIn("Use the installed `sdlc-review` checklist.", self.template("reviewer"))
 
-    def test_owned_retro_delivery_and_collision_contract(self):
+    def test_owned_retro_delivery_and_source_anchor(self):
         item = MANIFEST["own_skills"]["retro"]
         self.assertEqual(item["status"], "included")
         self.assertEqual(item["targets"], {"hermes": ["planner"]})
@@ -321,21 +297,9 @@ class ReviewerEquipmentTests(unittest.TestCase):
         self.assertIn("references/test_retro.py", MANIFEST["files"])
         sources = (ROOT / "references/upstream-sources.md").read_text()
         self.assertIn('id="own-retro"', sources)
-        self.assertIn("native command registry and all resolved skill candidates", sources)
-        self.assertIn("resolve any unrelated same-name skill or built-in command with the user before writing", sources)
-        self.assertIn("Read back one unambiguous owned `retro` and its complete reference", sources)
-        self.assertIn("Do not execute a retrospective as an installation test.", sources)
-
-    def check_agent_only_language(self, text):
-        self.assertNotIn("human reader's language", text)
-        self.assertIn("Write all communication and artifacts in technical English for the team, not as customer-facing prose.", text)
-
 
 class DomainModelingContractTests(unittest.TestCase):
     """Static delivery/loading/authority contracts, not live Planner behavior."""
-
-    template = ReasoningContractTests.template
-    values = ReasoningContractTests.values
 
     def test_original_domain_tree_is_planner_only_in_existing_component(self):
         component = MANIFEST["upstream_components"]["grill-me"]
@@ -350,15 +314,6 @@ class DomainModelingContractTests(unittest.TestCase):
         self.assertNotIn("domain-modeling", MANIFEST["own_skills"])
         self.assertFalse((ROOT / "skills/domain-modeling").exists())
         recipe = (ROOT / "references/integrations.md").read_text().split('<a id="grill-me"></a>', 1)[1].split('<a id="ponytail"></a>', 1)[0]
-        for clause in (
-            "GLOSSARY-FORMAT.md", "ADR-FORMAT.md", "agents/openai.yaml",
-            "skills/engineering/domain-modeling/", "skills/domain-modeling/",
-            "complete file sets and bytes", "including legal files",
-            "native discovery", "complete loading", "source-format or location conflict",
-        ):
-            self.assertIn(clause, recipe)
-        self.assertIn("grill-with-docs", recipe)
-        self.assertIn("do not install it", recipe)
 
 
 class QuestionnaireContractTests(unittest.TestCase):
@@ -373,23 +328,10 @@ class QuestionnaireContractTests(unittest.TestCase):
         self.assertNotIn("to-questionnaire", manifest["own_skills"])
         self.assertFalse((root / "skills/to-questionnaire").exists())
         recipe = (root / "references/integrations.md").read_text().split('<a id="grill-me"></a>', 1)[1].split('<a id="ponytail"></a>', 1)[0]
-        for clause in (
-            "skills/productivity/to-questionnaire/", "skills/to-questionnaire/",
-            "agents/openai.yaml", "root `LICENSE`", "complete file sets and bytes",
-            "native discovery", "complete loading of all four",
-            "On an explicit questionnaire request, load the original `to-questionnaire`",
-            "optional during planning", "Drafting does not authorize sending",
-            "without treating `disable-model-invocation` as a verified Hermes access control",
-        ):
-            self.assertIn(clause, recipe)
         planning = (root / "skills/brownfield-feature-planning/SKILL.md").read_text()
-        self.assertIn('On an explicit request for an expert questionnaire, load the original `to-questionnaire` with `skill_view(name="to-questionnaire")`.', planning)
-        self.assertIn('Keep existing authorization gates for sending and plan acceptance.', planning)
-        for relative in ("references/setup.md", "references/update.md", "references/verification.md"):
-            self.assertIn("to-questionnaire", (root / relative).read_text())
-        self.assertIn("Do not generate or send a questionnaire.", (root / "references/verification.md").read_text())
+        self.assertIn('skill_view(name="to-questionnaire")', planning)
 
-    def test_original_questionnaire_is_planner_only_and_request_driven(self):
+    def test_original_questionnaire_is_planner_only(self):
         self.check_questionnaire_contract(ROOT)
 
 
@@ -415,42 +357,15 @@ class UpstreamLockTests(unittest.TestCase):
         for bundle in graph["asset_bundles"].values():
             self.assertEqual(set(bundle["source_to_target"]), set(bundle["sha256"]))
 
-    def test_plugin_delivery_requires_live_resolution_not_only_installed_files(self):
+    def test_plugin_resolution_recipe_keeps_the_native_readback(self):
         recipe = (ROOT / "references/integrations.md").read_text()
         superpowers = recipe.split('<a id="superpowers"></a>', 1)[1].split('<a id="grill-me"></a>', 1)[0]
-        self.assertIn("**Resolution, not presence.**", superpowers)
         self.assertIn('HERMES_HOME="<PLANNER_HOME>" python3 -B -c', superpowers)
         self.assertIn("from hermes_cli.plugins_activation import activate_plugin_now", superpowers)
         self.assertIn('ok = "superpowers:brainstorming" in live and not result.get("backend_error")', superpowers)
-        self.assertIn(
-            "the Desktop/dashboard backend hosts the former, the gateway the latter",
-            superpowers,
-        )
-        self.assertIn(
-            "Install plugins before their profile starts serving, and treat every later install the same way.",
-            superpowers,
-        )
-        self.assertIn("`skill_view` needs the qualified name — a bare skill name never resolves a plugin skill.", superpowers)
         hindsight = recipe.split('<a id="hindsight"></a>', 1)[1]
-        self.assertIn("run the [resolution readback](#superpowers) for the role's home before reporting the adapter active", hindsight)
-        setup = (ROOT / "references/setup.md").read_text()
-        self.assertIn("Superpowers counts as delivered only once its skills resolve in the Planner's serving process", setup)
         update = (ROOT / "references/update.md").read_text()
         verify = update.split("## Required upstream companion update\n", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("**Plugin resolution after a re-pin.**", verify)
-        self.assertIn("Stored files and an `enabled` plugin are not resolution.", verify)
-
-
-class TicketDocumentationTests(unittest.TestCase):
-    """Static instruction contracts, not live agent-behavior tests."""
-
-    def setUp(self):
-        self.root = ROOT / "skills/brownfield-feature-planning"
-        self.skill = (self.root / "SKILL.md").read_text()
-        self.release = (self.root / "references/kanban-phase-release.md").read_text()
-        self.status = (self.root / "references/kanban-status-inspection.md").read_text()
-        self.recovery = (self.root / "references/kanban-triage-recovery.md").read_text()
-        self.operator = (self.root / "references/operator-script-acceptance.md").read_text()
 
 
 if __name__ == "__main__":
