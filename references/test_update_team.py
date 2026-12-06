@@ -15,73 +15,123 @@ import setup_settings
 
 
 class UpdaterTests(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         # The fixture uses real local files and a real Git repository.
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
-        self.repo = self.root / 'maker'
-        self.repo.mkdir()
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        directory = Path(tmp.name)
+        cls.root = directory / 'test'
+        cls.root.mkdir(mode=0o700)
+        cls.repo = cls.root / 'maker'
+        cls.repo.mkdir()
+        cls.image = directory / 'image'
+        cls.image.mkdir()
         original = Path(__file__).resolve().parents[1]
         for name in ['templates', 'skills', 'references']:
-            shutil.copytree(original / name, self.repo / name, ignore=shutil.ignore_patterns('__pycache__'))
-        shutil.copy(original / 'manifest.json', self.repo)
-        shutil.copy(original / 'SKILL.md', self.repo)
-        self.git('init', '-q')
-        self.git('config', 'user.name', 'Fixture')
-        self.git('config', 'user.email', 'fixture@example.invalid')
-        self.commit('fixture baseline')
-        self.base = self.git('rev-parse', 'HEAD').strip()
-        self.roles = {}
+            shutil.copytree(original / name, cls.repo / name, ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copy(original / 'manifest.json', cls.repo)
+        shutil.copy(original / 'SKILL.md', cls.repo)
+        cls.git('init', '-q')
+        cls.git('config', 'user.name', 'Fixture')
+        cls.git('config', 'user.email', 'fixture@example.invalid')
+        cls.commit('fixture baseline')
+        cls.base = cls.git('rev-parse', 'HEAD').strip()
+        cls.repo_modes = {
+            path: u.file_mode(path) for path in cls.repo.rglob('*')
+            if '.git' not in path.relative_to(cls.repo).parts and not path.is_symlink()
+        }
+        shutil.copytree(cls.repo / '.git', cls.image / '.git')
+        cls.build_home_image()
+
+    @classmethod
+    def build_home_image(cls):
+        roles = {}
         for role in ['planner', 'coder', 'reviewer', 'team-codex']:
-            home = (self.root / 'coder/devteam/user-home' if role == 'team-codex'
-                    else self.root / role)
+            home = (cls.root / 'coder/devteam/user-home' if role == 'team-codex'
+                    else cls.root / role)
             home.mkdir(mode=0o700, parents=True)
-            self.roles[role] = {'id': 'fixture-' + role, 'home': str(home)}
-        self.home = Path(self.roles['planner']['home'])
-        self.state = self.home / 'devteam'
-        self.state.mkdir(mode=0o700)
+            roles[role] = {'id': 'fixture-' + role, 'home': str(home)}
+        cls.home = Path(roles['planner']['home'])
+        cls.state = cls.home / 'devteam'
+        cls.state.mkdir(mode=0o700)
         values = {key: 'medium' if 'REASONING' in key else 'sample' for key in [
             'PLANER_NAME', 'CODER_NAME', 'REVIEWER_NAME', 'PROJECT_NAME',
             'HINDSIGHT_BANK_NAME', 'KANBAN_BOARD_NAME', 'CODER_PROFILE', 'REVIEWER_PROFILE',
             'CODEX_REASONING_DEFAULT', 'CODEX_REASONING_MAX', 'ROLE_REASONING_DEFAULT', 'ROLE_REASONING_HIGH']}
-        values['PLANNER_PROFILE'] = self.roles['planner']['id']
+        values['PLANNER_PROFILE'] = roles['planner']['id']
         values['PROJECT_DIR'] = "/synthetic/client's workspace"
         values['REPOSITORY_ROOTS'] = "Planning: /synthetic/plans; implementation: /synthetic/client's workspace/code"
-        values['CODER_PROFILE'] = self.roles['coder']['id']
-        values['REVIEWER_PROFILE'] = self.roles['reviewer']['id']
+        values['CODER_PROFILE'] = roles['coder']['id']
+        values['REVIEWER_PROFILE'] = roles['reviewer']['id']
         values['CODEX_BINARY'] = '/synthetic/bin/codex'
-        values['CODEX_PROCESS_HOME'] = self.roles['team-codex']['home']
-        values['CODEX_HOME'] = str(Path(self.roles['coder']['home']) / 'devteam/codex-home')
+        values['CODEX_PROCESS_HOME'] = roles['team-codex']['home']
+        values['CODEX_HOME'] = str(Path(roles['coder']['home']) / 'devteam/codex-home')
         values['CODEX_MODEL'] = 'fixture-model'
-        self.codex_config = Path(values['CODEX_HOME']) / 'config.toml'
-        self.codex_config.parent.mkdir(parents=True, exist_ok=True)
-        self.codex_config.write_bytes(
+        cls.codex_config = Path(values['CODEX_HOME']) / 'config.toml'
+        cls.codex_config.parent.mkdir(parents=True, exist_ok=True)
+        cls.codex_config.write_bytes(
             b'model = "fixture-model"\nmodel_reasoning_effort = "medium"\n'
             b'[plugins.fixture]\nenabled = true\n')
-        self.codex_config.chmod(0o600)
+        cls.codex_config.chmod(0o600)
         # Synthetic demonstration password; never a real credential.
         values['DEMO_PASSWORD'] = 'Synthetic-Demo-Passphrase-9'
-        self.bindings = {'board': 'sample', 'roles': self.roles, 'triage_recovery': {
+        bindings = {'board': 'sample', 'roles': roles, 'triage_recovery': {
             'python': '/synthetic/python',
-            'script': str(self.home / 'skills/brownfield-feature-planning/scripts/recover_triage.py'),
-            'db': str(self.root / "board with 'quotes'.db"),
-            'planner_profile': self.roles['planner']['id']}}
-        record = {'confirmed_values': values, 'confirmed_bindings': self.bindings}
-        (self.state / 'setup.md').write_text('```json\n' + json.dumps(record) + '\n```\n')
-        (self.state / 'setup.md').chmod(0o600)
-        for entry in u.desired(self.repo, self.base, self.roles, values, bindings=self.bindings):
+            'script': str(cls.home / 'skills/brownfield-feature-planning/scripts/recover_triage.py'),
+            'db': str(cls.root / "board with 'quotes'.db"),
+            'planner_profile': roles['planner']['id']}}
+        record = {'confirmed_values': values, 'confirmed_bindings': bindings}
+        (cls.state / 'setup.md').write_text('```json\n' + json.dumps(record) + '\n```\n')
+        (cls.state / 'setup.md').chmod(0o600)
+        for entry in u.desired(cls.repo, cls.base, roles, values, bindings=bindings):
             path = Path(entry['target'])
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(entry['content'])
             path.chmod(entry['mode'])
+        # Render at the paths used by every test, then save pristine home trees.
+        for name in ('planner', 'coder', 'reviewer'):
+            (cls.root / name).rename(cls.image / name)
 
-    def git(self, *args):
-        return subprocess.check_output(['git', '-C', str(self.repo), *args], text=True)
+    def setUp(self):
+        self.addCleanup(self.restore_fixture)
+        for name in ('planner', 'coder', 'reviewer'):
+            shutil.copytree(self.image / name, self.root / name)
+        self.bindings = u.setup_data(self.state)['confirmed_bindings']
+        self.roles = self.bindings['roles']
 
-    def commit(self, message):
-        self.git('add', '.')
-        self.git('commit', '-qm', message)
+    @classmethod
+    def restore_fixture(cls):
+        for path in cls.root.iterdir():
+            if path == cls.repo:
+                continue
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        # Replace Git metadata before resetting so even unreachable fetched objects are discarded.
+        git_dir = cls.repo / '.git'
+        shutil.rmtree(git_dir)
+        shutil.copytree(cls.image / '.git', git_dir)
+        git_paths = cls.git('rev-parse', '--path-format=absolute', '--git-common-dir',
+                            '--git-path', 'index', '--git-path', 'objects').splitlines()
+        if [Path(path).resolve() for path in git_paths] != [git_dir, git_dir / 'index', git_dir / 'objects']:
+            raise RuntimeError('Fixture reset requires fixture-local Git metadata')
+        cls.git('reset', '--hard', '-q', cls.base)
+        cls.git('clean', '-ffdxq')
+        for path, mode in cls.repo_modes.items():
+            if u.file_mode(path) != mode:
+                path.chmod(mode)
+
+    @classmethod
+    def git(cls, *args):
+        return subprocess.check_output(
+            ['git', '-C', str(cls.repo), '--git-dir=.git', '--work-tree=.', *args], text=True)
+
+    @classmethod
+    def commit(cls, message):
+        cls.git('add', '.')
+        cls.git('commit', '-qm', message)
 
     def initialize(self, legacy=False):
         return u.initialize(self.repo, self.home, 'fixture-team', self.roles, legacy=legacy)
