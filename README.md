@@ -157,8 +157,8 @@ protokollierte eigene Objekte/Einträge; Datenlöschung braucht eine eigene Frei
 To request a file update, ask: “Check the Maker for changes and apply them to my local teams.”
 Read [Team updates](references/update.md) before changing any team files.
 The updater uses existing setup values, per-team installation evidence, and pristine personalized baselines.
-One private plan reports local paragraph candidates, potential losses with both texts, and the installed Maker version for each affected target. It also lists foreign skills and leaves them untouched.
-Review the proposal once. Pass only operator-approved project- or team-specific additions to `apply` with repeated `--absorb 'TARGET#ID'` flags as needed. All other text comes from the new Maker output.
+One private plan reports each affected target's `local_delta` with local paragraph candidates, potential losses with both texts, and the installed Maker version. It also lists foreign skills and leaves them untouched.
+Review the proposal once. Use `apply --absorb 'TARGET#ID'` only for operator-approved project- or team-specific additions. Repeat `--absorb` for additional IDs and omit it when none are approved. All other text comes from the new Maker output.
 Resolve unknown ownership before replacement. Missing managed targets or drift block application. Semantic review and an explicit activity decision remain required.
 The updater reports absorbed IDs and the original Maker version, retains backups, and provides guarded rollback.
 The file helper does not install runtime components, stop workers, or restart sessions.

@@ -3,6 +3,7 @@ from typing import Any
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -279,6 +280,123 @@ class UpdaterTests(unittest.TestCase):
 
     def proposal(self):
         return u.prepare(self.repo, self.home, 'HEAD')
+
+    def paragraph_fixture(self):
+        self.enterContext(patch.object(u, 'activity', return_value={'state': 'unknown', 'visible_pids': []}))
+        relative = 'skills/brownfield-feature-planning/SKILL.md'
+        pristine = b'Alpha\r\n\r\nBeta\r\n\r\nOmega\r\n'
+        target = self.home / relative
+        (self.repo / relative).write_bytes(pristine)
+        target.write_bytes(pristine)
+        self.commit('fixture with stable paragraph anchors')
+        return target, self.initialize()
+
+    def test_local_addition_is_reported_as_absorb_candidate(self):
+        target, record = self.paragraph_fixture()
+        local = b'Alpha\r\n\r\nSite note.\r\n\r\nBeta\r\n\r\nOmega\r\n'
+        target.write_bytes(local)
+
+        proposal = json.loads(self.proposal().read_bytes())
+        entry = next(entry for entry in proposal['entries'] if entry['target'] == str(target))
+        self.assertEqual(entry['local_delta'], {
+            'version': record['maker_version'],
+            'added': [{'id': 1, 'text': 'Site note.', 'index': 1}],
+            'changed': [],
+        })
+        self.assertEqual(proposal['conflicts'], [])
+        self.assertEqual(target.read_bytes(), local)
+        self.assertFalse((self.state / 'runs').exists())
+
+    def test_absorb_inserts_at_the_recorded_index(self):
+        target, _ = self.paragraph_fixture()
+        target.write_bytes(b'Unapproved.\n\nAlpha\n\nMiddle.\n\nBeta\n\nOmega\n\nEnd.\n')
+        plan = self.proposal()
+        proposal = json.loads(plan.read_bytes())
+        entry = next(entry for entry in proposal['entries'] if entry['target'] == str(target))
+        self.assertCountEqual([(item['id'], item['index']) for item in entry['local_delta']['added']],
+                              [(1, 0), (2, 1), (3, 3)])
+
+        result = u.apply(self.home, plan, 'proceed', 'Approved middle and EOF additions',
+                         absorb=[f'{target}#3', f'{target}#2'])
+        self.assertEqual(result['absorbed'], {str(target): [2, 3]})
+        self.assertEqual(target.read_bytes(), b'Alpha\r\n\r\nMiddle.\r\n\r\nBeta\r\n\r\nOmega\r\n\r\nEnd.\r\n')
+
+    def test_absorb_rejects_unknown_id(self):
+        target, _ = self.paragraph_fixture()
+        local = b'Alpha\r\n\r\nSite note.\r\n\r\nBeta\r\n\r\nOmega\r\n'
+        target.write_bytes(local)
+        plan = self.proposal()
+        proposal_bytes = plan.read_bytes()
+        marker = self.state / 'installation.json'
+        before = marker.read_bytes()
+
+        with patch.object(u, 'atomic', wraps=u.atomic) as write:
+            with self.assertRaises(ValueError):
+                u.apply(self.home, plan, 'proceed', 'Reviewed site note', absorb=[f'{target}#1', f'{target}#99'])
+            write.assert_not_called()
+        self.assertEqual(target.read_bytes(), local)
+        self.assertEqual(marker.read_bytes(), before)
+        self.assertFalse((self.state / 'runs').exists())
+        self.assertEqual(plan.read_bytes(), proposal_bytes)
+
+        result = u.apply(self.home, plan, 'proceed', 'Reviewed site note', absorb=[f'{target}#1'])
+        self.assertEqual(result['status'], 'applied')
+        self.assertEqual(result['absorbed'], {str(target): [1]})
+
+    def test_changed_paragraph_is_reported_as_loss_with_both_texts(self):
+        target, record = self.paragraph_fixture()
+        local = b'Alpha\r\n\r\nLocal rewrite.\r\n\r\nOmega\r\n'
+        target.write_bytes(local)
+        replacement = b'Alpha\r\n\r\nMaker rewrite.\r\n\r\nOmega\r\n'
+        (self.repo / target.relative_to(self.home)).write_bytes(replacement)
+        self.commit('fixture paragraph replacement')
+
+        plan = self.proposal()
+        proposal = json.loads(plan.read_bytes())
+        entry = next(entry for entry in proposal['entries'] if entry['target'] == str(target))
+        self.assertEqual(entry['local_delta'], {
+            'version': record['maker_version'],
+            'added': [],
+            'changed': [{'alt': 'Local rewrite.', 'neu': 'Maker rewrite.'}],
+        })
+        self.assertEqual(proposal['conflicts'], [])
+        self.assertEqual(target.read_bytes(), local)
+        u.apply(self.home, plan, 'proceed', 'Accepted the reported replacement')
+        self.assertEqual(target.read_bytes(), replacement)
+
+    def test_foreign_skill_is_reported_and_left_untouched(self):
+        self.enterContext(patch.object(u, 'activity', return_value={'state': 'unknown', 'visible_pids': []}))
+        self.initialize()
+        planner_root = self.home / 'skills'
+        codex_root = Path(self.roles['team-codex']['home']) / '.agents/skills'
+        planner_local = planner_root / 'project-notes'
+        codex_local = codex_root / 'team-notes'
+        files = {
+            planner_local / 'SKILL.md': b'Planner local.\n',
+            codex_local / 'SKILL.md': b'Codex local.\n',
+            codex_local / 'references/notes.md': b'Keep this.\n',
+        }
+        for root, names in (
+            (planner_root, ('grill-me', 'grilling', 'domain-modeling', 'to-questionnaire',
+                            'dev-environment', 'disposable-demo')),
+            (codex_root, ('find-skills',)),
+        ):
+            for name in names:
+                files[root / name / 'SKILL.md'] = b'Synthetic upstream skill.\n'
+        for path, content in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        self.change()
+
+        plan = self.proposal()
+        self.assertEqual(json.loads(plan.read_bytes())['foreign'], [
+            {'role': 'planner', 'name': 'project-notes', 'root': str(planner_local), 'files': 1, 'bytes': 15},
+            {'role': 'team-codex', 'name': 'team-notes', 'root': str(codex_local), 'files': 2, 'bytes': 24},
+        ])
+        self.assertEqual({path: path.read_bytes() for path in files}, files)
+        result = u.apply(self.home, plan, 'proceed', 'Reviewed the foreign skill inventory')
+        self.assertEqual(result['status'], 'applied')
+        self.assertEqual({path: path.read_bytes() for path in files}, files)
 
     def test_absorb_plan_apply_and_followup(self):
         record = self.initialize()
@@ -913,6 +1031,66 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual((foreign / 'nested/resource').read_bytes(), b'local')
         self.assertEqual((foreign / 'external').readlink(), self.repo)
         self.assertEqual((outside / 'notes').read_bytes(), b'notes')
+
+    def test_setup_delivers_each_skill_to_every_assigned_profile(self):
+        # Upstream entries are recipe assignments, including native prerequisites
+        # and both eligible analysis choices. The renderer delivers owned trees.
+        owned = {
+            ('hermes', 'planner'): {
+                'brownfield-feature-planning', 'devteam-cleanup', 'minimal-change-engineering',
+                'plan-versioning-semver', 'prototype', 'retro', 'screenshot-to-code',
+            },
+            ('hermes', 'coder'): set(),
+            ('hermes', 'reviewer'): {'build-evidence'},
+            ('codex', 'team-codex'): {
+                'build-evidence', 'diagnosing-bugs', 'plan-versioning-semver', 'screenshot-to-code',
+            },
+        }
+        upstream = {
+            ('hermes', 'planner'): {
+                'codebase-memory', 'dev-environment', 'disposable-demo', 'graphify', 'grill-me',
+                'hermes-core', 'hindsight', 'superpowers',
+            },
+            ('hermes', 'coder'): {
+                'dev-environment', 'disposable-demo', 'hermes-codex', 'hermes-core', 'hindsight',
+            },
+            ('hermes', 'reviewer'): {
+                'codebase-memory', 'dev-environment', 'disposable-demo', 'graphify',
+                'hermes-core', 'hindsight', 'sdlc-review',
+            },
+            ('codex', 'team-codex'): {
+                'codebase-memory', 'codex-cli', 'codex-custom-agents', 'find-skills', 'graphify', 'ponytail',
+            },
+        }
+        manifest = json.loads((self.repo / 'manifest.json').read_bytes())
+        for collection, table in (('own_skills', owned), ('upstream_components', upstream)):
+            with self.subTest(collection=collection):
+                self.assertEqual(
+                    {(harness, role, name) for name, component in manifest[collection].items()
+                     for harness, roles in component['targets'].items() for role in roles},
+                    {(harness, role, name) for (harness, role), names in table.items() for name in names},
+                )
+
+        source_root = self.repo / 'skills'
+        roots = {'hermes': 'skills', 'codex': '.agents/skills'}
+        launcher = Path('brownfield-feature-planning/scripts/recover-triage')
+        for (harness, role), names in owned.items():
+            with self.subTest(role=role):
+                target_root = Path(self.roles[role]['home']) / roots[harness]
+                sources = {path.relative_to(source_root) for name in names
+                           for path in (source_root / name).rglob('*') if path.is_file()}
+                self.assertEqual({path.relative_to(target_root) for path in target_root.rglob('*')
+                                  if path.is_file()}, sources)
+                for relative in sources - {launcher}:
+                    self.assertEqual((target_root / relative).read_bytes(), (source_root / relative).read_bytes(),
+                                     str(relative))
+                if launcher in sources:
+                    binding = self.bindings['triage_recovery']
+                    command = (target_root / launcher).read_bytes().splitlines()[-1].decode()
+                    self.assertEqual(shlex.split(command), [
+                        'exec', binding['python'], binding['script'], '--db', binding['db'],
+                        '--planner-profile', 'fixture-planner', '--task-id=$1',
+                    ])
 
     def test_new_recovery_script_is_delivered_by_existing_updater(self):
         source = 'skills/brownfield-feature-planning/scripts/recover_triage.py'
