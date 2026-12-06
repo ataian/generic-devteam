@@ -261,8 +261,8 @@ class ReasoningContractTests(unittest.TestCase):
                 self.assertNotIn("15000", text)
                 self.assertNotIn("28800", text)
         reviewer = render_role(self.template("reviewer"), self.values("reviewer"), "reviewer")
-        self.assertEqual(len(reviewer.encode()), 19982)
-        self.assertEqual(len(reviewer.splitlines()), 120)
+        self.assertEqual(len(reviewer.encode()), 19578)
+        self.assertEqual(len(reviewer.splitlines()), 119)
 
     def test_nonplaceholder_bytes_preserved(self):
         for role in MANIFEST["role_templates"]:
@@ -407,7 +407,7 @@ class UpstreamLockTests(unittest.TestCase):
                 else:
                     source = upstream[item["source_component"]] if "source_component" in item else item
                     self.assertRegex(source.get("source_revision", ""), r"^[0-9a-f]{40}$")
-                    if name not in {"codex-cli", "disposable-demo", "dev-environment"}:
+                    if name not in {"codex-cli", "dev-environment"}:
                         self.assertTrue(item.get("legal_files"), name)
         self.assertEqual(upstream["codex-cli"].get("source_release"), "rust-v0.167.1")
         graph = upstream["graphify"]

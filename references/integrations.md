@@ -126,15 +126,6 @@ Follow the CAC journal and backup steps. After drift checks, recheck native acti
 - **Verify.** Before role personalization, compare complete file sets and bytes. Under the bound Team-Codex HOME/CODEX_HOME, read back one unambiguous native discovery entry and full `SKILL.md` and `references/method.md` via the established read-only interface, without a model call or bug experiment. After instruction delivery, read back the `## Skills` block of the delivered Team-Codex instructions: the literal `$diagnosing-bugs` cue, the brief with symptom and verification criteria, validation against original evidence, and the compact result contract. The Coder SOUL carries none of these cues; reading them there is a failed readback.
 - **Record and recover.** Record saved-tree, discovery and call-policy evidence separately in the private setup/update record. Leave live diagnosis and running-conversation adoption unverified. Use guarded file-update rollback. Newly added files require separate removal approval.
 
-<a id="disposable-demo"></a>
-## disposable-demo — Planner, Coder, Reviewer
-
-- **Source.** [ataian/disposable-demo](https://github.com/ataian/disposable-demo) at `cf54329d16c809f794de23d8652220b067aa24b1`. Acquire `upstream_components.disposable-demo.subpaths` from the named repository; never a branch tip, working copy or republished copy. Do not install `AGENTS.md`, `HERMES.md`, `docs/`, `.gitignore` or `tests/test_*.py`.
-- **Deliver.** In each profile named by `targets`, check native names and all resolved skill candidates for collisions. After ownership, local-edit and approval checks, copy the selected files unchanged to `<ROLE_HOME>/skills/disposable-demo/` with their repository-relative paths. Compare complete file sets and bytes with the pinned Git objects. Take modes from the pinned tree: `scripts/demo.sh` is `100755`; every other selected file is `100644`.
-- **Verify.** Read back one unambiguous native discovery entry, load `SKILL.md`, and resolve `references/install.md`, `README.md` and `tests/smoke.md` from it. A manifest row, successful copy or file hash alone is not a loading check; an unresolved required reference leaves delivery incomplete.
-- **Project grants.** For Maker-managed teams, the authorized operator uses [Maker command grants](setup.md#project-command-grants) for the upstream install procedure's profile-grant step. Delivering the standalone grant helper does not authorize roles to run it against their own profiles.
-- **Record and recover.** Record commit, installed root, inventory with hashes and modes, and discovery/load readbacks in the private setup/update record. Keep saved-file, native-loading and live behavior evidence separate. Do not start a demo during setup. Use guarded file-update rollback; added files need separate removal approval.
-
 <a id="dev-environment"></a>
 ## dev-environment — Planner, Coder, Reviewer
 

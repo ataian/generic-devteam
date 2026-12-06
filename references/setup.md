@@ -1,7 +1,7 @@
 # Guided native target setup
 
 - Scope: authorized target setup only. Use established supported interfaces and recipes. Skip recurring parser, source, loader and SDK investigations.
-- Inputs: confirmed nonsecret data only, except the single demo password choice in section 2, which is stored only at `<project>/demo/settings.json`. Never interpolate raw user text as shell code.
+- Inputs: confirmed nonsecret data only. Never interpolate raw user text as shell code.
 
 Use English for development communication and artifacts. Preserve exact identifiers, quotations, errors, and deliberately localized product text.
 
@@ -30,7 +30,7 @@ Use English for development communication and artifacts. Preserve exact identifi
 | Codex identity | Explicitly authorized `user.name`/`user.email` reuse, provenance, access method and protected login route; discovery alone is not consent |
 | Shared objects | Existing service endpoints; intended board/bank names; create versus authorized reuse and ownership |
 | Communication | Mattermost server/team, intended Planner bot, human and any additional authorized users, allowed project channel, channel type and DM participants; existing IDs or explicit creation intent |
-| Execution scope | Exact local writes, including team-owned Codex home instructions, profile assets, the `<project>/demo/settings.json` choice and its Git exclusion, shared PM/configuration effects, external identity actions, activation, and the proposed team Docker engine; prepare protected access where possible |
+| Execution scope | Exact local writes, including team-owned Codex home instructions, profile assets, shared PM/configuration effects, external identity actions, activation, and the proposed team Docker engine; prepare protected access where possible |
 
 - Inventory: complete pinned plugin packages and legal files. Check runtime/asset compatibility before scope acceptance.
 - Absent Codex or selected analysis runtime: disclose exact first-installation release/source, paths and effects. Accepted upfront scope covers that installation without repeating version questions per component.
@@ -42,16 +42,6 @@ Use English for development communication and artifacts. Preserve exact identifi
 - `REPOSITORY_ROOTS`: one line with separate planning and implementation roots. Preserve nested checkouts and multiple roots. No repository moves, Git initialization or project tool installs.
 - Before creation: check existing project instructions and native profile/board bindings for contradictions.
 - Planner write authority includes the project's `HERMES.md`. It describes only the local installation; the Planner reconciles its board and workspace entries with the card binding and records the correction.
-
-### Project demo password choice
-
-Ask once during every new team creation, also when demo installation is deferred: one shared password for the demo accounts, or a generated password for each account? Skipping selects the disposable-demo default. No role field, render input, grant, setup JSON value or SOUL literal carries the password for a new team.
-
-- Store explicit choices only at `<project>/demo/settings.json` under `password`: `{"mode":"shared","value":"…"}` or `{"mode":"random"}`. An absent file or key keeps the skill default. A settings-only `demo/` is neither an installed nor a running demo.
-- Write it with `references/setup_settings.py`: `python3 -B references/setup_settings.py --project "$PROJECT_DIR" --mode shared` reads the value from stdin; `--mode random` needs no input. The helper validates before mutation, creates `demo/` (mode 0700) when absent, writes the file atomically with mode 0600, requires an operator-owned regular file, preserves unrelated keys and an existing `password` choice, and adds the narrow `demo/.gitignore` rule `/settings.json` only when the project is in Git and the path is not already ignored. It verifies the settings path is ignored and untracked before writing a secret. A tracked, symlinked, malformed or unwritable destination blocks that write; outside Git it creates no repository and no ignore file. Never pass the value as an argument, print it, echo it, or write it to a ticket, memory, Hindsight or profile configuration.
-- Skipping with no prior setting writes no file. Resume reuses an existing choice without asking again.
-- Disclose the exact project writes before the existing setup/update approval: create `demo/` if needed, the settings file, and the ignore rule only if needed. Preserve existing ignore rules.
-- Record the choice mode, completion and location in the setup record; never a second password value.
 
 ### New profile IDs
 
@@ -86,7 +76,7 @@ After the start decision and before §6 record readback, setup completion or pro
 
 1. Keep confirmed nonsecret values once in the existing dataset. On interruption use the existing pre-profile handoff until the Planner home exists. Transfer values unchanged to the private record after creation.
 2. Present all parameters, derived IDs, target homes, create/reuse choices, models/limits, Git identity, analysis, communication permissions, concrete writes, shared effects and activation scope. Include template-based role personalization in acceptance.
-3. Disclose each deferred action, reason and execution point: protected login requiring a new home, native `/hooks` approval after configuration, genuine Planner DM `/sethome` after role delivery and adapter activation. Prepare protected credentials earlier where supported. Never repeat or store secrets in chat output, JSON or the setup record. The demo password choice is the qualified exception and lives only in `<project>/demo/settings.json` (mode 0600, excluded from Git); the record notes its mode and location, never the value.
+3. Disclose each deferred action, reason and execution point: protected login requiring a new home, native `/hooks` approval after configuration, genuine Planner DM `/sethome` after role delivery and adapter activation. Prepare protected credentials earlier where supported. Never repeat or store secrets in chat output, JSON or the setup record.
 4. Obtain the start decision after resolving every foreseeable choice. Use the dataset in later steps. Substitute generated native IDs from readbacks. Read resolved homes from native outputs. Do not ask the user to invent or repeat either or reopen agreed role rules. Ask later only for a new conflict/failure, newly knowable decision, user scope change or disclosed deferred interaction.
 
 ## 3. Fresh profiles, confirmed models
@@ -150,25 +140,11 @@ Record effective protection and its management source. Report genuine conflicts.
 
 **Development launcher.** The authorized operator verifies the canonical `PROJECT_DIR` against the confirmed project binding and the actual installation. Use the confirmed `PLANNER_PROFILE`, `CODER_PROFILE` and `REVIEWER_PROFILE` bindings. Confirm that the installed guide resolves to `<project>/dev/dev.sh` before setting `DEV_PROJECT_STATE=installed`. Set `DEV_PROJECT_STATE=absent` only for confirmed absence. Missing or conflicting evidence is unresolved and blocks grant application. The same `dev_grants` operation serves setup and updates. It derives the shell-quoted absolute launcher path `P` once and generates `P` and `P + " *"` for Planner, Coder and Reviewer. The launcher defines valid arguments. For existing profiles, use `dev_grants preview` during preparation to read the proposed merged arrays without writing. For fresh profiles, disclose the exact entries and bound targets before approval. Use `dev_grants apply` only after approval.
 
-**Demonstration launcher.** A demonstration launcher takes one verb and no operand. Reuse a line the guide already renders. Where the guide gives only the canonical path and verbs, use `entry` below (Python `shlex.join`), never by concatenating an unquoted path with a verb.
-
-| Profile | Demonstration launcher |
-|---|---|
-| Planner | `status`, `retire` |
-| Coder | `start`, `status`; `user` only with a configured Keycloak service |
-| Reviewer | `status` |
-
-- Include `stop` and `purge` only for a profile the operator authorized for those operations. `purge` is never a fallback for `retire`.
 - Project installation has its own authority. Read each profile's current list with `config get command_allowlist --json`, append only missing approved entries, and apply the merged list; never set a replacement list. Preserve every existing unrelated entry and every existing independently approved Docker entry. Skip project grants for an absent installation.
-- A grant matches a simple command line, not a compound line (`;`, `&&`, `|`, a heredoc) or `$` expansion inside double quotes. A leading variable assignment changes the command text. Never grant an `env *` wrapper. An entry containing `*`, `?` or `[` is matched as a glob even inside quotes. Reject these characters in launcher paths and exact demo invocations. The only launcher glob is the suffix generated by `dev_grants`.
-- Independently grant `docker`, `docker *` (including `docker compose *`), `docker-compose` and `docker-compose *` in all three profiles. Keep them separate from the launcher entries above and apply them regardless of installed scripts, environments or the demo choice. Under “Setup targets and readbacks” in the setup record, disclose that these grants cover all operations on any daemon accessible to the CLI, including an alternate context or remote daemon. They are not project-scoped and can affect other workloads; existing deny rules remain binding.
+- A grant matches a simple command line, not a compound line (`;`, `&&`, `|`, a heredoc) or `$` expansion inside double quotes. A leading variable assignment changes the command text. Never grant an `env *` wrapper. An entry containing `*`, `?` or `[` is matched as a glob even inside quotes. Reject these characters in launcher paths. The only launcher glob is the suffix generated by `dev_grants`.
+- Independently grant `docker`, `docker *` (including `docker compose *`), `docker-compose` and `docker-compose *` in all three profiles. Keep them separate from the launcher entries above and apply them regardless of installed scripts or environments. Under “Setup targets and readbacks” in the setup record, disclose that these grants cover all operations on any daemon accessible to the CLI, including an alternate context or remote daemon. They are not project-scoped and can affect other workloads; existing deny rules remain binding.
 
 ```sh
-# Render an exact demonstration invocation as the installed guide does.
-entry() {
-    python3 -B -c 'import shlex, sys; print(shlex.join(sys.argv[1:]))' "$@" || return 1
-}
-
 # Both callers use the same native merge and readback. Preflight every target
 # before writing any; stop if a list changes between preflight and application.
 grant_lists() {
@@ -271,36 +247,18 @@ dev_grants() {
 
 # Setup application only. Load the function definitions above for preview
 # or update. Supply the verified project state and profile bindings first.
-DEMO_ENTRYPOINT='<canonical absolute demonstration entrypoint from the installed demo guide>'
 dev_grants apply || exit 1
 
 # Independently authorized Docker grants: all three profiles, every project,
-# regardless of installed scripts, environments or the demo choice.
+# regardless of installed scripts or environments.
 merge_grants "$PLANNER_PROFILE" "docker" "docker *" "docker-compose" "docker-compose *" || exit 1
 merge_grants "$CODER_PROFILE" "docker" "docker *" "docker-compose" "docker-compose *" || exit 1
 merge_grants "$REVIEWER_PROFILE" "docker" "docker *" "docker-compose" "docker-compose *" || exit 1
-
-# Installed disposable demo only; skip the whole block when it is absent.
-if [ -n "${DEMO_ENTRYPOINT:-}" ]; then
-    merge_grants "$PLANNER_PROFILE" \
-        "$(entry "$DEMO_ENTRYPOINT" status)" "$(entry "$DEMO_ENTRYPOINT" retire)" || exit 1
-    merge_grants "$CODER_PROFILE" \
-        "$(entry "$DEMO_ENTRYPOINT" start)" "$(entry "$DEMO_ENTRYPOINT" status)" || exit 1
-    merge_grants "$REVIEWER_PROFILE" "$(entry "$DEMO_ENTRYPOINT" status)" || exit 1
-fi
 ```
 
-Add one merged entry per exact documented conditional; never add a verb the installed guide does not configure or the operator did not authorize:
+Merge into the approved list without dropping unrelated entries.
 
-| Add | Only when |
-|---|---|
-| `merge_grants "$CODER_PROFILE" "$(entry "$DEMO_ENTRYPOINT" user)"` | `demo.json` declares a `keycloak_service` |
-| `merge_grants "$PROFILE" "$(entry "$DEMO_ENTRYPOINT" stop)"` | the profile is explicitly authorized for `stop` |
-| `merge_grants "$PROFILE" "$(entry "$DEMO_ENTRYPOINT" purge)"` | the profile is explicitly authorized for `purge`; never a `retire` fallback |
-
-Omit project entries whose entrypoint or verb the project does not have, and any conditional verb the operator did not authorize. Add `$(entry "$DEMO_ENTRYPOINT" user)` only when `demo.json` declares a `keycloak_service`. Keep the Docker grants regardless of project scripts or demo choice. Merge into the approved list without dropping unrelated entries. Store a chosen shared demo password only in `<project>/demo/settings.json` (mode `0600`, excluded from Git), never as an argument and never in a grant.
-
-After each role's native readback matches the approved list, save that list under the role key in `confirmed_bindings.command_allowlists` in the private setup JSON. If a later profile fails, keep reconciliation pending and inspect native lists before resuming the missing work. Record the reason for each entry and verify `approvals.single_query_mode`, `unattended_mode` and `cron_mode` remain `deny`. Verify each selected exact demo invocation with native approval readback in its execution context. Record dev list readbacks separately from any worker execution evidence; a profile grant is not proof of Team-Codex runtime access. A role does not extend its own list; a missing grant blocks the affected work.
+After each role's native readback matches the approved list, save that list under the role key in `confirmed_bindings.command_allowlists` in the private setup JSON. If a later profile fails, keep reconciliation pending and inspect native lists before resuming the missing work. Record the reason for each entry and verify `approvals.single_query_mode`, `unattended_mode` and `cron_mode` remain `deny`. Record dev list readbacks separately from any worker execution evidence; a profile grant is not proof of Team-Codex runtime access. A role does not extend its own list; a missing grant blocks the affected work.
 
 In the correct native profile, use protected login and read back model configuration. Check environment/YAML, session/per-model/CLI overrides, fallbacks and required helper routes through established interfaces. Return relevant nonsecret fields and effective override sources only. A stored key or warning alone cannot prove an effective value.
 
@@ -389,7 +347,7 @@ confirmed_bindings = record_data["confirmed_bindings"]
 Compare parsed values with the confirmed dataset and, on resume, relevant native objects. Stop the affected step for incomplete/invalid JSON, missing required confirmed input or target drift. Resolve missing input/drift before rendering or writing. Correct stale prose from readbacks without repeating choices or creates. Use these fragments for the confirmed dataset. No synthetic development regressions, behavior or research gates in setup.
 
 1. **Copy skills.** Use the [source and role matrix](upstream-sources.md#bundled-components) for owned trees and the [third-party component inventory](upstream-sources.md#third-party-components) for pinned assets. Copy complete own trees from `skills/` to `<role home>/skills/<name>/`, including licenses, notices and references. Keep names and bytes unchanged except the recovery launcher. Bind it through the Maker step below after copying. No source-profile discovery.
-   - Pinned environment skills: resolve `upstream_components.disposable-demo` and `upstream_components.dev-environment` at their fixed `source_revision`; never a branch tip, working copy or development path. In every profile named by `targets`, follow the [disposable-demo](integrations.md#disposable-demo) and [dev-environment](integrations.md#dev-environment) recipes: deliver only `subpaths` unchanged under `<ROLE_HOME>/skills/<name>/`, compare bytes and Git executable bits, and record commit, installed path and readback. Do not install repository planning files. This skill-delivery step copies files only. Setup does not start a demo or install the project environment.
+   - Pinned environment skills: resolve `upstream_components.dev-environment` at its fixed `source_revision`; never a branch tip, working copy or development path. In every profile named by `targets`, follow the [dev-environment](integrations.md#dev-environment) recipe: deliver only `subpaths` unchanged under `<ROLE_HOME>/skills/<name>/`, compare bytes and Git executable bits, and record commit, installed path and readback. Do not install repository planning files. This skill-delivery step copies files only. Setup does not install the project environment.
    - Team-Codex: every `own_skills` entry whose `targets.codex` names `team-codex` — currently `screenshot-to-code`, `diagnosing-bugs`, `build-evidence` and `plan-versioning-semver` — under `.agents/skills/` in process HOME. Before personalization follow the [diagnosis recipe](integrations.md#diagnosing-bugs) for collisions, full bytes and native discovery.
    - Planner: deliver `prototype` by [its recipe](integrations.md#prototype) before personalizing dependent SOUL clauses.
 2. **Verify configuration.** Compare actual Hermes/Codex native settings, limits and helper routes with preparation data. Compare all six VoltAgent TOMLs byte-for-byte with the manifest revision, including original model/reasoning. Save sources, authorization and readbacks privately. Keep the native Codex model ID out of render fields. For every assigned consumer, read back the selected [analysis bindings](code-analysis.md) from section 4. Record roots and the installed operational update reference.
@@ -414,10 +372,10 @@ Compare parsed values with the confirmed dataset and, on resume, relevant native
 4. **Validate renderer contract.** Check [role fields](native-workflow.md#2-personalize-role-souls): nonempty, raw and single-line. Names at most 120 characters. No control/format characters, template braces, indentation, backticks, backslashes or fence breakouts. Unknown, missing, additional or damaged fields fail. Replace all matching occurrences exactly in one nonrecursive pass. Escape normal Markdown. Inline code and fenced process/examples get raw validated values. No Markdown backslashes in native IDs, bank or path. Preserve every non-placeholder byte. Append no persona or process rewrite.
 5. **Write.** Compare exact `soul_text` with approved personalization. Ask again only for a newly observed conflict or scope change. Recheck ownership immediately before writing. Use file tools to write `soul_text` only to the confirmed role home's `SOUL.md`. Replace only the compared neutral SOUL created for this setup. Stop for foreign or concurrently changed content. No shell interpolation or recursive global replacement.
 6. **Read back every target.** Record installed paths and exact readbacks. Verify configured modes without synthetic worker experiments.
-   - Roles: exact mapping, byte-identical complete `soul_text`, unchanged non-placeholder bytes, no leftover fields, no demo password field or value, and no Coder/Reviewer communication values. Compare role/project/bank/board values and technical IDs with the record. Check effective native configuration and logged restrictions.
-   - Skills: compare full file sets and bytes with source. Compare recovery launcher with bound Maker output. Verify all three original Planner skill trees and complete companions in the Planner home. Distinguish that check from verification of `disposable-demo` and `dev-environment` in every assigned profile under their [disposable-demo](integrations.md#disposable-demo) and [dev-environment](integrations.md#dev-environment) recipes. Maker references alone cannot deliver them.
+   - Roles: exact mapping, byte-identical complete `soul_text`, unchanged non-placeholder bytes, no leftover fields, no retired demonstration password field or value, and no Coder/Reviewer communication values. Compare role/project/bank/board values and technical IDs with the record. Check effective native configuration and logged restrictions.
+   - Skills: compare full file sets and bytes with source. Compare recovery launcher with bound Maker output. Verify all three original Planner skill trees and complete companions in the Planner home. Distinguish that check from verification of `dev-environment` in every assigned profile under its [recipe](integrations.md#dev-environment). Maker references alone cannot deliver it.
    - Planner: verify required `grilling` load, interview precedence and separate plan acceptance. Verify conditional `domain-modeling` load, authorized document boundaries, vocabulary-only glossary, proposed ADR status and existing plan gate. In the Planner profile load `references/install.md` and `references/toolchain.md` from the installed `dev-environment` skill; either unresolved reference leaves delivery incomplete.
-   - Coder: verify default/max values and process binding, and the per-role environment readback above for `disposable-demo` and `dev-environment` in Planner, Coder and Reviewer profiles. Check compact task/resume instructions and propagation to fresh delegation, with scope, evidence and permissions intact. The `$diagnosing-bugs` and `$build-evidence` cues belong to the Team-Codex instructions, not to this SOUL.
+   - Coder: verify default/max values and process binding, and the per-role environment readback above for `dev-environment` in Planner, Coder and Reviewer profiles. Check compact task/resume instructions and propagation to fresh delegation, with scope, evidence and permissions intact. The `$diagnosing-bugs` and `$build-evidence` cues belong to the Team-Codex instructions, not to this SOUL.
    - All three SOULs: check compact exchanges and audience boundaries. Preserve the Reviewer's review procedure. Inspect the target loader/context boundary and prove **complete effective SOUL loading** per role. Length and file existence alone cannot prove loading. Stop on truncation. Do not reduce role obligations.
    - Team-Codex: under bound homes and cwd, verify [instruction delivery and loading](integrations.md#team-codex-instructions). Record saved bytes and effective sources separately.
    - Analysis: verify selected integration, complete original skills and native activation for Planner, Reviewer and Team-Codex. No second alternative or reference-only delivery.

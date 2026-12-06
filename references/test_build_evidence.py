@@ -39,7 +39,7 @@ class BuildEvidenceTests(unittest.TestCase):
     def grant_block(self):
         return self.grant_section().split("```sh\n", 1)[1].split("\n```", 1)[0]
 
-    def run_grant_block(self, block, dev, demo, seed=None, extra="", env_extra=None,
+    def run_grant_block(self, block, dev, seed=None, extra="", env_extra=None,
                         expect_failure=False):
         """Run the documented merge procedure against a fake native CLI."""
         stub = '''#!/usr/bin/env python3
@@ -77,13 +77,8 @@ sys.exit(2)
             hermes.chmod(0o755)
             for profile, entries in (seed or {}).items():
                 (state_dir / f"{profile}.json").write_text(json.dumps(entries))
-            lines = []
-            for line in block.splitlines():
-                if line.startswith("DEMO_ENTRYPOINT="):
-                    line = "DEMO_ENTRYPOINT=" + (shlex.quote(demo) if demo else "''")
-                lines.append(line)
             script = root / "grants.sh"
-            script.write_text("\n".join(lines) + "\n" + extra)
+            script.write_text(block + "\n" + extra)
             environment = os.environ.copy()
             environment["PATH"] = f"{bin_dir}:{environment['PATH']}"
             environment["GRANT_STATE"] = str(state_dir)
@@ -130,33 +125,30 @@ sys.exit(2)
                     launcher = "" if case == "absent" else str(dev)
                     if case == "absent":
                         dev.unlink()
-                    self.assertEqual(self.run_grant_block(block, launcher, "", before), after)
+                    self.assertEqual(self.run_grant_block(block, launcher, before), after)
                     self.assertEqual(self.grant_writes, writes)
 
-    def test_demo_and_docker_grants_preserve_existing_entries(self):
+    def test_docker_grants_preserve_existing_entries(self):
         block = self.grant_block()
-        demo = "/opt/demo app/bin/demo"
         existing = {
             "coder": ["unrelated-tool run", "docker", "docker *", "docker-compose"],
             "reviewer": ["docker", "docker *", "docker-compose", "docker-compose *", "keep-me"],
         }
-        lists = self.run_grant_block(block, "", demo, existing)
+        lists = self.run_grant_block(block, "", existing)
         docker = ["docker", "docker *", "docker-compose", "docker-compose *"]
         self.assertEqual(lists, {
-            "planner": docker + [shlex.join([demo, verb]) for verb in ("status", "retire")],
-            "coder": existing["coder"] + ["docker-compose *"] +
-                     [shlex.join([demo, verb]) for verb in ("start", "status")],
-            "reviewer": existing["reviewer"] + [shlex.join([demo, "status"])],
+            "planner": docker,
+            "coder": existing["coder"] + ["docker-compose *"],
+            "reviewer": existing["reviewer"],
         })
 
     def test_project_grant_merge_rejects_glob_launcher_entries(self):
         block = self.grant_block()
-        demo = "/opt/demo/bin/demo"
-        seed = self.run_grant_block(block, "", demo)
-        for pattern in ("/fixture/dev/dev.sh *", f"{demo} ?", f"{demo} [AB]"):
+        seed = self.run_grant_block(block, "")
+        for pattern in ("/opt/tool ?", "/opt/tool [AB]"):
             with self.subTest(pattern=pattern):
                 extra = f'merge_grants "$CODER_PROFILE" {shlex.quote(pattern)}\n'
-                lists = self.run_grant_block(block, "", demo, seed, extra=extra,
+                lists = self.run_grant_block(block, "", seed, extra=extra,
                                              expect_failure=True)
                 self.assertIn("glob metacharacter", self.last_grant_stderr)
                 self.assertEqual(lists, seed)
@@ -172,7 +164,7 @@ sys.exit(2)
             seed = {role: [f"keep-{role}"] for role in roles}
             path = shlex.quote(str(dev))
             preview = definitions + "dev_grants preview\n"
-            self.assertEqual(self.run_grant_block(preview, str(dev), "", seed), seed)
+            self.assertEqual(self.run_grant_block(preview, str(dev), seed), seed)
             proposed = dict(line.split("\t", 1) for line in self.last_grant_stdout.splitlines())
             self.assertEqual({role: json.loads(value) for role, value in proposed.items()},
                              {role: [*seed[role], path, f"{path} *"] for role in roles})
@@ -180,53 +172,39 @@ sys.exit(2)
 
             apply = definitions + "dev_grants apply\n"
             malformed = {**seed, "reviewer": [None]}
-            self.assertEqual(self.run_grant_block(apply, str(dev), "", malformed,
+            self.assertEqual(self.run_grant_block(apply, str(dev), malformed,
                                                   expect_failure=True), malformed)
             self.assertIn("not a string list", self.last_grant_stderr)
             self.assertEqual(self.grant_writes, {})
 
-            self.assertEqual(self.run_grant_block(apply, str(dev), "", seed, expect_failure=True,
+            self.assertEqual(self.run_grant_block(apply, str(dev), seed, expect_failure=True,
                                                   env_extra={"DEV_PROJECT_STATE": ""}), seed)
             self.assertIn("unresolved dev launcher installation", self.last_grant_stderr)
             self.assertEqual(self.grant_writes, {})
 
             dev.unlink()
-            self.assertEqual(self.run_grant_block(apply, str(dev), "", seed,
+            self.assertEqual(self.run_grant_block(apply, str(dev), seed,
                                                   expect_failure=True), seed)
             self.assertIn("invalid bound dev launcher path", self.last_grant_stderr)
             self.assertEqual(self.grant_writes, {})
 
-    def test_project_grant_blocks_are_independent_of_docker_and_uninstalled_environments(self):
+    def test_project_grant_blocks_are_independent_of_uninstalled_environments(self):
         block = self.grant_block()
-        demo = "/opt/demo/bin/demo"
         docker = ["docker", "docker *", "docker-compose", "docker-compose *"]
-        absent = self.run_grant_block(block, "", "")
+        absent = self.run_grant_block(block, "")
         for role in ("planner", "coder", "reviewer"):
             with self.subTest(role=role, state="absent"):
                 self.assertEqual(absent[role], docker)
-        demo_only = self.run_grant_block(block, "", demo)
-        self.assertEqual(demo_only["planner"][-1], f"{shlex.quote(demo)} retire")
-        self.assertFalse(any("dev.sh" in entry for entries in demo_only.values() for entry in entries))
+        self.assertFalse(any("dev.sh" in entry for entries in absent.values() for entry in entries))
 
     def test_project_grant_readback_is_compared_with_the_prior_merged_list(self):
         block = self.grant_block()
-        demo = "/opt/demo app/bin/demo"
         seed = {"planner": ["keep-me"]}
-        lists = self.run_grant_block(block, "", demo, seed)
+        lists = self.run_grant_block(block, "", seed)
         self.assertEqual(lists["planner"][0], "keep-me")
-        self.assertIn(f"{shlex.quote(demo)} status", lists["planner"])
-        self.run_grant_block(block, "", demo, seed, expect_failure=True,
+        self.assertIn("docker *", lists["planner"])
+        self.run_grant_block(block, "", seed, expect_failure=True,
                              env_extra={"GRANT_TRUNCATE_READBACK": "1"})
-
-    def test_conditional_grant_entries_are_opt_in_and_added_once(self):
-        block = self.grant_block()
-        demo = "/opt/demo/bin/demo"
-        line = 'merge_grants "$CODER_PROFILE" "$(entry "$DEMO_ENTRYPOINT" user)"\n'
-        lists = self.run_grant_block(block, "", demo, extra=line * 2)
-        self.assertNotIn(f"{shlex.quote(demo)} user", self.run_grant_block(block, "", demo)["coder"])
-        self.assertEqual(lists["coder"].count(f"{shlex.quote(demo)} user"), 1)
-        self.assertEqual(lists["coder"][-1], f"{shlex.quote(demo)} user")
-        self.assertIn(line.strip(), self.grant_section())
 
 
 if __name__ == "__main__":

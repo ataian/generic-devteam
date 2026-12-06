@@ -7,28 +7,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 
 PINS = {
-    "disposable-demo": {
-        "repo": "https://github.com/ataian/disposable-demo",
-        "revision": "cf54329d16c809f794de23d8652220b067aa24b1",
-        "version": "0.2.3",
-        "subpaths": [
-            "SKILL.md",
-            "README.md",
-            "references/install.md",
-            "scripts/demo.sh",
-            "scripts/demo_state.py",
-            "scripts/demo_accounts.py",
-            "scripts/grant_profile.py",
-            "templates/AGENTS.md",
-            "templates/compose.yaml",
-            "templates/init.example.sql",
-            "templates/realm.example.json",
-            "templates/seed.example.sql",
-            "tests/check_login.py",
-            "tests/smoke.md",
-        ],
-        "references": ("SKILL.md", "README.md", "references/install.md", "tests/smoke.md"),
-    },
     "dev-environment": {
         "repo": "https://github.com/ataian/dev-environment",
         "revision": "e3c436b845e092cd28070dff27ae1fa5dad9d1b3",
@@ -61,7 +39,7 @@ def section(text, start, end):
 class PinnedEnvironmentDeliveryTests(unittest.TestCase):
     """Written state only; native loading and runtime remain separate evidence."""
 
-    def test_manifest_declares_both_components_for_all_hermes_roles(self):
+    def test_manifest_declares_the_component_for_all_hermes_roles(self):
         for name, pin in PINS.items():
             with self.subTest(component=name):
                 entry = MANIFEST["upstream_components"][name]
@@ -74,7 +52,7 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
                 self.assertEqual(entry["recipe_ref"], f"references/integrations.md#{name}")
                 self.assertEqual(entry["recipe_status"], "documented")
                 self.assertEqual(entry["legal_files"], [],
-                                 "Neither pin supplies a license file; record the empty inventory.")
+                                 "The pin supplies no license file; record the empty inventory.")
 
     def test_selected_paths_exclude_repository_planning_files(self):
         for name, pin in PINS.items():
@@ -88,16 +66,14 @@ class PinnedEnvironmentDeliveryTests(unittest.TestCase):
                 self.assertNotIn("HERMES.md", pin["subpaths"])
         self.assertFalse(
             any(path.startswith("tests/") for path in PINS["dev-environment"]["subpaths"]),
-            "dev-environment ships no tests/ files; disposable-demo keeps tests/smoke.md",
+            "dev-environment ships no tests/ files",
         )
         self.assertNotIn("references/development-verification.md", PINS["dev-environment"]["subpaths"])
-        self.assertIn("tests/smoke.md", PINS["disposable-demo"]["subpaths"])
 
-    def test_setup_and_update_link_both_acquisition_recipes(self):
+    def test_setup_and_update_link_the_acquisition_recipe(self):
         for name in ("setup.md", "update.md"):
             text = read(f"references/{name}")
             with self.subTest(file=name):
-                self.assertIn("[disposable-demo](integrations.md#disposable-demo)", text)
                 self.assertIn("[dev-environment](integrations.md#dev-environment)", text)
 
     def test_package_versions_match(self):

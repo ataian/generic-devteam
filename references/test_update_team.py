@@ -12,7 +12,6 @@ import unittest
 from unittest.mock import patch
 
 import update_team as u
-import setup_settings
 
 
 class UpdaterTests(unittest.TestCase):
@@ -378,7 +377,7 @@ class UpdaterTests(unittest.TestCase):
         }
         for root, names in (
             (planner_root, ('grill-me', 'grilling', 'domain-modeling', 'to-questionnaire',
-                            'dev-environment', 'disposable-demo')),
+                            'dev-environment')),
             (codex_root, ('find-skills',)),
         ):
             for name in names:
@@ -765,7 +764,7 @@ class UpdaterTests(unittest.TestCase):
         return u.initialize(self.repo, self.home, 'fixture-team', self.roles, base_commit=self.OLD_311,
                             basis_evidence='Synthetic exact 3.1.1 installation incl. owned demo/environment trees')
 
-    def test_311_adoption_retires_password_and_accepts_a_fresh_choice_or_skip(self):
+    def test_311_adoption_retires_password_without_asking_again(self):
         """One-off migration: real prepare/apply drops the value; the operator output never shows it."""
         record = self.environment_311_installation()
         old = 'Synthetic-Demo-Passphrase-9'
@@ -826,24 +825,6 @@ class UpdaterTests(unittest.TestCase):
         # The file helper deletes nothing; the companion retirement remains the operator's step.
         self.assertTrue((Path(self.roles['coder']['home']) / 'skills/demo-handover/SKILL.md').is_file())
         self.assertTrue((self.home / 'skills/dev-environment/references/requested-demo.md').is_file())
-
-        # The fresh choice uses the existing setup writer; a different value or skip is independent.
-        project = self.root / 'project'
-        project.mkdir()
-        meta = setup_settings.write_choice(str(project), {'mode': 'shared', 'value': 'Synthetic-Fresh-Pass-2'})
-        self.assertEqual(meta['status'], 'written')
-        settings = (project / 'demo/settings.json').read_text()
-        self.assertIn('Synthetic-Fresh-Pass-2', settings)
-        self.assertNotIn(old, settings)
-        self.assertNotIn(old, json.dumps(meta))
-        self.assertNotIn('Synthetic-Fresh-Pass-2', json.dumps(meta))
-        skip = self.root / 'skip-project'
-        skip.mkdir()
-        skipped = setup_settings.write_choice(str(skip), None)
-        self.assertEqual(skipped['status'], 'skipped')
-        self.assertFalse((skip / 'demo').exists())
-        self.assertNotIn('password', (skip / 'demo/settings.json').read_text()
-                         if (skip / 'demo/settings.json').exists() else '')
 
     def test_cli_redaction_swaps_only_the_rendered_literal(self):
         secret = 'Synthetic-Demo-Passphrase-9'
@@ -999,7 +980,7 @@ class UpdaterTests(unittest.TestCase):
 
         codex_root = Path(self.roles['team-codex']['home']) / '.agents/skills'
         for root, name in ((self.home / 'skills', 'grill-me'), (self.home / 'skills', 'dev-environment'),
-                           (self.home / 'skills', 'disposable-demo'), (codex_root, 'find-skills')):
+                           (codex_root, 'find-skills')):
             (root / name).mkdir()
         foreign = codex_root / 'project-local'
         (foreign / 'nested').mkdir(parents=True)
@@ -1048,14 +1029,14 @@ class UpdaterTests(unittest.TestCase):
         }
         upstream = {
             ('hermes', 'planner'): {
-                'codebase-memory', 'dev-environment', 'disposable-demo', 'graphify', 'grill-me',
+                'codebase-memory', 'dev-environment', 'graphify', 'grill-me',
                 'hermes-core', 'hindsight', 'superpowers',
             },
             ('hermes', 'coder'): {
-                'dev-environment', 'disposable-demo', 'hermes-codex', 'hermes-core', 'hindsight',
+                'dev-environment', 'hermes-codex', 'hermes-core', 'hindsight',
             },
             ('hermes', 'reviewer'): {
-                'codebase-memory', 'dev-environment', 'disposable-demo', 'graphify',
+                'codebase-memory', 'dev-environment', 'graphify',
                 'hermes-core', 'hindsight', 'sdlc-review',
             },
             ('codex', 'team-codex'): {
@@ -1161,15 +1142,15 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual((root / 'references/install.md').read_text(), 'pinned install\n')
         self.assertTrue((quarantine / 'references/requested-demo.md').is_file())
 
-        # Guarded file rollback leaves a later project settings choice untouched.
+        # Guarded file rollback leaves later local project work untouched.
         project = self.root / 'project'
         project.mkdir()
-        setup_settings.write_choice(str(project), {'mode': 'random'})
-        settings = project / 'demo/settings.json'
-        before = settings.read_bytes()
+        later = project / 'local-note.md'
+        later.write_text('written after the adoption\n')
+        before = later.read_bytes()
         restored = u.rollback(self.home, result['run'], decision='proceed')
         self.assertEqual(restored['status'], 'rolled-back')
-        self.assertEqual(settings.read_bytes(), before)
+        self.assertEqual(later.read_bytes(), before)
         self.assertIn('read the `demo-handover` skill', (Path(self.roles['coder']['home']) / 'SOUL.md').read_text())
 
     def test_prototype_complete_tree_maps_only_to_planner(self):
