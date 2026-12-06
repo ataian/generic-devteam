@@ -6,10 +6,10 @@ Team-Codex, Koordination über natives Kanban, gemeinsames Wissen über eine neu
 Hindsight-Bank und Kommunikation über den eigenen Mattermost-Bot des Planners.
 Es enthält Rollen-SOUL-Vorlagen und fertige eigene Skillpakete, keine kopierten Fremdinstallationen.
 
-Der Repositoryroot ist zugleich der vollständige Skillbaum: [SKILL.md](SKILL.md)
-ist der Einstieg für Hermes, diese README das HOWTO. `references/`, `templates/`
-und `skills/` gehören dazu. Nutzung und weitere Bearbeitung erfolgen in diesem
-Repository.
+Dieses Verzeichnis ist der vollständige Skillbaum: [SKILL.md](SKILL.md) ist der
+Einstieg für Hermes, diese README das HOWTO. `references/`, `templates/` und
+`skills/` gehören dazu. Im Maker-Repository liegt er unter `skill/`; `docs/` und
+`dev/` sind Dokumente und Werkstatt und nicht Teil des Pakets.
 
 **Delivery boundary:** This is a `setup-recipe` package. Normal setup checks available prerequisites,
 performs authorized profile-local installation/configuration, reads back its outputs, and saves the versioned installation baseline.
@@ -36,7 +36,7 @@ Der [Bootstrap-Prompt](references/main-agent-wrapper.md) beschreibt diesen Einst
 
 Öffne den Checkout im vorhandenen Hermes und beauftrage:
 
-> Goal: configure my new team. Load repository-root `SKILL.md` and its required setup references.
+> Goal: configure my new team. Load `skill/SKILL.md` from the Maker checkout and its required setup references.
 > Preparation: group foreseeable choices. Present all parameters and concrete changes. Disclose deferred protected login, hook approval and `/sethome` actions.
 > Gate: obtain the start decision before setup. Do not begin product work.
 
@@ -48,9 +48,9 @@ im Skillkatalog. Für dauerhaftes Laden über den Skillnamen folgt die Installat
 Dies ist eine Anleitung für den künftigen Nutzer, keine Aufforderung, beim Lesen
 oder Bauen des Pakets ein Setup auszuführen.
 
-1. Obtain the complete package tree from the repository root or a separately authorized archive.
+1. Obtain the package from the Maker checkout or a separately authorized archive: copy the **content** of `skill/`, so the target holds `SKILL.md` directly and not a `skill/` level. `docs/` and `dev/` are not part of the package.
    Use `manifest.json` and the exact inventory in `manifest.files`: entry, README, legal files, references, templates and complete own skills.
-   Exclude checkout-only `AGENTS.md` at the root and `references/test_*.py`, plus repository-only `docs/`, `HERMES.md`, Git metadata, `.gitignore`, and `vortrag/` from package accounting and installation.
+   Copy only the verified package paths; leave out ignored files such as bytecode.
    See [NOTICE](NOTICE.md) and [Sources](references/upstream-sources.md) for provenance and licenses.
 2. Ermittle das tatsächliche Home des Hermes-Profils, in dem du den Maker aufrufen
    willst, über die vorhandene Profilkonfiguration. Prüfe vor jedem CLI-Aufruf

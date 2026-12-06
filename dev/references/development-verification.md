@@ -8,8 +8,8 @@ Cover the changed contract in the existing suite. Keep native delegation guards 
 From the Maker checkout root, run the focused renderer suite before the aggregate suite:
 
 ```sh
-python3 -B -m unittest discover -s references -p 'test_render_reasoning.py' -v
-python3 -B -m unittest discover -s references -p 'test_*.py' -v
+python3 -B -m unittest discover -s dev/references -p 'test_render_reasoning.py' -v
+python3 -B -m unittest discover -s dev/references -p 'test_*.py' -v
 git diff --check
 ```
 
@@ -26,11 +26,11 @@ Keep development fixtures outside installed role skill trees. Use the following 
 
 The [production companion](../../skill/references/integrations.md#team-engine-handoff) uses the approved team account, private record and exact manifest pin. Run the recipe below only in the separately authorized disposable Linux integration environment, as its non-root owner with working user systemd. The disposable environment itself owns the service, files and cleanup. No real team, profile, global default, package installation, linger change or existing engine is in scope. Missing prerequisites block the real check. Retain the actual failure and stop before smoke; do not substitute a shared daemon.
 
-From the Maker checkout root, run `python3 -B -m unittest discover -s references -p 'test_team_engine.py' -v`. The fake create/reuse/conflict and continuation cases and static setup/update assertions need no systemd or Docker. The Skill's recording installer fixture supplies offline failed-preflight evidence. Its stub logs are separate from the real checks below.
+From the repository root, run `python3 -B -m unittest discover -s dev/references -p 'test_team_engine.py' -v`. The fake create/reuse/conflict and continuation cases and static setup/update assertions need no systemd or Docker. The Skill's recording installer fixture supplies offline failed-preflight evidence. Its stub logs are separate from the real checks below.
 
 ### Provision and reuse
 
-In the authorized disposable environment, set `ENGINE_HELPER` to the Maker candidate's absolute `references/team_engine.py`. Set `SKILL` to the exact reviewed Skill candidate, `SKILL_HASHES` to its absolute frozen SHA-256 manifest, and choose one fresh stable `TEAM_KEY` for the disposable owner. This candidate-byte exception is only for maintainer verification before pinning. Use the same Skill bytes throughout; do not change the Maker manifest pin for this recipe. Use an operator-approved, private scratch location outside both source trees.
+In the authorized disposable environment, set `ENGINE_HELPER` to the Maker candidate's absolute `skill/references/team_engine.py` (in older checkouts: `references/team_engine.py`). Set `SKILL` to the exact reviewed Skill candidate, `SKILL_HASHES` to its absolute frozen SHA-256 manifest, and choose one fresh stable `TEAM_KEY` for the disposable owner. This candidate-byte exception is only for maintainer verification before pinning. Use the same Skill bytes throughout; do not change the Maker manifest pin for this recipe. Use an operator-approved, private scratch location outside both source trees.
 
 ```sh
 set -eu

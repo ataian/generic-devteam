@@ -34,7 +34,7 @@ Any change requires user selection and explicit implementation scope. Native `/r
 
 ## Verification and provenance
 
-From the Maker checkout root, run `python3 -B -m unittest discover -s references -p 'test_retro.py' -v`.
+In the Maker repository, run `python3 -B -m unittest discover -s dev/references -p 'test_retro.py' -v`; the tests live in the workshop, not in this package.
 It uses an already available `ruamel.yaml` or PyYAML safe parser.
 That check covers package structure, metadata, reference reachability, source attribution, and static instruction scenarios with deletion mutations.
 It does not run inference, prove model behavior, measure token savings, or verify a live target.

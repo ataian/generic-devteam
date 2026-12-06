@@ -390,7 +390,7 @@ Maker owns binding and launcher generation. Copy the full `brownfield-feature-pl
 - `db`: canonical absolute existing dispatcher DB. Match it to the confirmed board identity and dispatcher resolver.
 - `planner_profile`: technical ID from `confirmed_bindings.roles.planner.id`.
 
-Reuse confirmed values without another interview. If an existing record lacks the binding, resolve it from confirmed identities and current dispatcher configuration. Stop on disagreement. Run after copying the tree:
+Reuse confirmed values without another interview. If an existing record lacks the binding, resolve it from confirmed identities and current dispatcher configuration. Stop on disagreement. Run after copying the tree, from the package root (the target `skills/generic-devteam/`, or `skill/` in the Maker checkout):
 
 ```sh
 python3 -B references/bind_recovery.py --home /actual/planner-home
