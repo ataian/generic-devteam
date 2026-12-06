@@ -49,8 +49,8 @@ Dies ist eine Anleitung für den künftigen Nutzer, keine Aufforderung, beim Les
 oder Bauen des Pakets ein Setup auszuführen.
 
 1. Obtain the complete package tree from the repository root or a separately authorized archive.
-   Use the exact manifest inventory: entry, README, manifest, legal files, authoring instructions, references, templates and complete own skills.
-   Exclude repository-only `docs/`, `HERMES.md`, Git metadata, `.gitignore`, and `vortrag/` from package accounting and installation.
+   Use `manifest.json` and the exact inventory in `manifest.files`: entry, README, legal files, references (including `references/cac-authoring.md`), templates and complete own skills.
+   Exclude checkout-only `AGENTS.md` at the root and `references/test_*.py`, plus repository-only `docs/`, `HERMES.md`, Git metadata, `.gitignore`, and `vortrag/` from package accounting and installation.
    See [NOTICE](NOTICE.md) and [Sources](references/upstream-sources.md) for provenance and licenses.
 2. Ermittle das tatsächliche Home des Hermes-Profils, in dem du den Maker aufrufen
    willst, über die vorhandene Profilkonfiguration. Prüfe vor jedem CLI-Aufruf

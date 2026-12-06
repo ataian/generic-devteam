@@ -24,20 +24,22 @@ REASONING_FIELDS = {
 class CacPortabilityTests(unittest.TestCase):
     """The exported package owns both authoring and native Codex texts."""
 
-    def check_source_contract(self, root):
+    def check_source_contract(self, root, *, checkout=False):
         manifest = json.loads((root / "manifest.json").read_text())
         for legacy in ("tas", "caveman", "caveman-review"):
             self.assertNotIn(legacy, manifest["upstream_components"])
         for relative in ("references/cac-authoring.md", "templates/team-codex-AGENTS.md"):
             self.assertIn(relative, manifest["files"])
             self.assertTrue((root / relative).is_file())
-        for relative in ("AGENTS.md", "README.md", "references/development-verification.md", "HERMES.md"):
+        if checkout:
+            self.assertIn("cac-authoring.md", (root / "AGENTS.md").read_text())
+        for relative in ("README.md", "references/development-verification.md", "HERMES.md"):
             path = root / relative
             if relative != "HERMES.md" or path.exists():  # repository-only Hermes entrypoint
                 self.assertIn("cac-authoring.md", path.read_text())
 
     def test_authoring_contract_is_project_owned(self):
-        self.check_source_contract(ROOT)
+        self.check_source_contract(ROOT, checkout=True)
 
     def test_manifest_export_contains_authoring_and_codex_texts(self):
         with tempfile.TemporaryDirectory(prefix="maker-cac-") as directory:
@@ -47,7 +49,6 @@ class CacPortabilityTests(unittest.TestCase):
                 target = export / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
-            self.assertTrue((export / "AGENTS.md").is_file(), "Ship the package authoring instructions")
             self.check_source_contract(export)
 
 
@@ -294,7 +295,6 @@ class ReviewerEquipmentTests(unittest.TestCase):
         inventory = {path.relative_to(ROOT).as_posix()
                      for path in (ROOT / "skills/retro").rglob("*") if path.is_file()}
         self.assertTrue(inventory.issubset(MANIFEST["files"]))
-        self.assertIn("references/test_retro.py", MANIFEST["files"])
         sources = (ROOT / "references/upstream-sources.md").read_text()
         self.assertIn('id="own-retro"', sources)
 

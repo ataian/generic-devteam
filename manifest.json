@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "6.2.0",
+  "version": "7.0.0",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
@@ -21,7 +21,6 @@
     }
   },
   "files": [
-    "AGENTS.md",
     "LICENSE",
     "NOTICE.md",
     "README.md",
@@ -37,19 +36,6 @@
     "references/render_text.py",
     "references/setup.md",
     "references/team_engine.py",
-    "references/test_bound_recovery.py",
-    "references/test_brownfield_planning.py",
-    "references/test_build_evidence.py",
-    "references/test_dev_environment.py",
-    "references/test_devteam_cleanup.py",
-    "references/test_diagnosing_bugs.py",
-    "references/test_prototype.py",
-    "references/test_render_reasoning.py",
-    "references/test_retro.py",
-    "references/test_review_investigation.py",
-    "references/test_team_engine.py",
-    "references/test_triage_recovery.py",
-    "references/test_update_team.py",
     "references/update.md",
     "references/update_team.py",
     "references/upstream-sources.md",

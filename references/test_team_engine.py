@@ -18,11 +18,10 @@ except ModuleNotFoundError as error:
 
 class CompanionContractTests(unittest.TestCase):
 
-    def test_ships_engine_helper_and_its_test(self):
+    def test_ships_engine_helper(self):
         files = json.loads((ROOT / "manifest.json").read_text())["files"]
-        for path in ("references/team_engine.py", "references/test_team_engine.py"):
-            self.assertIn(path, files)
-            self.assertTrue((ROOT / path).is_file())
+        self.assertIn("references/team_engine.py", files)
+        self.assertTrue((ROOT / "references/team_engine.py").is_file())
 
 
     def test_absent_unit_readback_requests_empty_properties(self):

@@ -9,9 +9,9 @@ Preserve historical commits and versions. Record package version and exact Maker
 ## Instruction changes
 
 Read and apply [CAC authoring](references/cac-authoring.md) before editing agent instructions.
-Keep durable role decisions in the SOUL templates. Role-template edits and live-team rollout require separate authorization.
+Put durable role decision rules in the SOUL templates instead of growing the skill.
 
 `test_brownfield_planning` caps the combined bytes of `skills/brownfield-feature-planning/SKILL.md` and each reference. Measure each affected pair with `wc -c` before and after prose edits. Prune or split `kanban-phase-release.md` to fit its near-full budget. Keep the ceiling.
 
 Use [Development verification](references/development-verification.md) for explicit Maker development or review only.
-Run `python3 -B -m unittest discover -s references -p 'test_*.py'` before committing package changes. Re-run after deletions because contract tests pin exact phrases.
+From the Maker checkout, run `python3 -B -m unittest discover -s references -p 'test_*.py'` before committing package changes. Re-run after deletions.
