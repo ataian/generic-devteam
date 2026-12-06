@@ -125,12 +125,14 @@ Skill-Wurzel liegt und nicht darin steht, wird benannt; gelöscht wird nichts.
 
 ### Schritt 1: 143 Prosa-Pins entfernen
 
-Je Datei die im Anhang genannten Methoden löschen. Verteilung der 143:
+Je Datei die im Anhang genannten Methoden löschen. Verteilung der 143; die zwei Ausnahmen aus D1a
+(`test_plugin_delivery_…` in `test_render_reasoning.py`, `test_cards_carry_no_skill_pin` in
+`test_brownfield_planning.py`) sind bereits abgezogen:
 
 | Datei | Methoden | Beispielgegenstand |
 |---|---|---|
-| `test_render_reasoning.py` | 69 | Gerenderter Coder nennt genau das native codex-Skill |
-| `test_brownfield_planning.py` | 20 | SKILL.md enthaelt fuenf Regelsaetze, vier Ueberschriften, Byte- und Zeilenlaengen |
+| `test_render_reasoning.py` | 68 | Gerenderter Coder nennt genau das native codex-Skill |
+| `test_brownfield_planning.py` | 19 | SKILL.md enthaelt fuenf Regelsaetze, vier Ueberschriften, Byte- und Zeilenlaengen |
 | `test_build_evidence.py` | 11 | Drei Referenzen tragen Build-Modus-, Container- und JFR-Regeln |
 | `test_dev_environment.py` | 10 | Rezept nennt Revision, Modus 100755, native Discovery und Referenzen |
 | `test_review_investigation.py` | 9 | Reviewer unterscheidet kleine Korrektur und parallele Untersuchung |
@@ -157,15 +159,14 @@ mehr; die verbleibenden 196 Methoden laufen grün.
 ### Schritt 3: 13 Prüfungen fremder Fachfunktion entfernen
 
 Diese Methoden prüfen, ob das native Board seine Zähler, Kind-Gates, Provenienz und Rückwege richtig
-führt — nicht, ob der Maker installiert hat. 13 Methoden: 11 aus `test_triage_recovery.py`, keine aus
-`test_team_engine.py` (die zwei Docker-Fälle bleiben: der eine prüft „kein Schreiben beim Planen",
-der andere die Wiederaufnahme ohne Doppelstart — beides eigene Mechanik). Die Zahl 13 ist nicht die
-„16 Prüfaufrufe" aus `analyse:41`; das ist ein anderer Gegenstand.
+führt — nicht, ob der Maker installiert hat. 13 Methoden, alle aus `test_triage_recovery.py`;
+`test_team_engine.py` behält seine beiden Docker-Fälle (der eine prüft „kein Schreiben beim Planen",
+der andere die Wiederaufnahme ohne Doppelstart — beides eigene Mechanik), und
+`test_request_changes_reapplies_parent_gate_and_rejects_stale_owner` bleibt als Stale-Owner-Grenze.
+Die Zahl 13 ist nicht die „16 Prüfaufrufe" aus `analyse:41`; das ist ein anderer Gegenstand.
 
 | Datei | Methode | Gegenstand |
 |---|---|---|
-| `test_team_engine.py` | `test_create_and_explicit_reuse_preserve_existing_defaults` | Engine-Plan erzeugt oder nutzt Kontext, ohne beim Planen zu schreiben |
-| `test_team_engine.py` | `test_interrupted_create_resumes_without_another_start` | Unterbrochene Erstellung setzt fort, ohne doppelt zu starten |
 | `test_triage_recovery.py` | `test_distinct_needs_input_questions_recur_to_same_card_triage` | Mehrere needs_input-Fragen laufen auf dieselbe Triage-Karte |
 | `test_triage_recovery.py` | `test_legacy_active_planner_review_returns_through_its_current_owner` | Aktives Planner-Review geht ueber den aktuellen Eigentuemer zurueck |
 | `test_triage_recovery.py` | `test_legacy_parked_blocked_review_reopens_original_coder_then_independent_reviewer` | Legacy-Review oeffnet zum Coder und dann zum Reviewer |
@@ -181,7 +182,7 @@ der andere die Wiederaufnahme ohne Doppelstart — beides eigene Mechanik). Die 
 | `test_triage_recovery.py` | `test_technical_review_interruption_restores_review_and_provenance` | Technische Review-Unterbrechung stellt Review und Provenienz wieder her |
 | `test_triage_recovery.py` | `test_triaged_review_interruption_restores_review_and_provenance` | Triage-Review-Unterbrechung stellt Review und Provenienz wieder her |
 
-Prüfschritt: `test_triage_recovery.py` behält sieben Methoden: die Sicherheitsgrenzen
+Prüfschritt: `test_triage_recovery.py` behält acht Methoden: die Sicherheitsgrenzen
 (`test_missing_nontriage_and_active_run_refuse_without_mutation`, `test_wrong_path_does_not_create_database`,
 `test_native_denial_propagates_without_sql_fallback`, `test_delegation_guard_denial_leaves_synthetic_board_unchanged`,
 `test_signature_drift_refuses_before_transition`, `test_cli_uses_explicit_db_despite_inherited_board_override`,
@@ -255,8 +256,9 @@ Neu:
     `j1` im neuen Text.
   - `replace` (in beiden, abweichend): `changed` → Verlust; `alt` und `neu` beide im Proposal.
   - `insert` (nur in `new`): keine Aktion.
-- Damit ist der Zusatz am Dateiende abgedeckt (`j1 == len(new)`), es braucht keinen Anker, und
-  textgleiche, aber verschobene Absätze erzeugen kein Ereignis.
+- Damit ist der Zusatz am Dateiende abgedeckt (`j1 == len(new)`), es braucht keinen Anker. Ein
+  textgleicher, aber verschobener Absatz kann als hinzugefügter erscheinen; er wird dann als
+  Kandidat gemeldet und nicht still übernommen.
 - `merged` bleibt der neue Text. Ein gleichnamiger lokaler Text an einem neuen Ziel ist kein
   `conflict` mehr, sondern eine Abweichung.
 - Proposal-Feld je Ziel: `local_delta: {'added': [{'id': 1, 'text': ..., 'index': j1}], 'changed': [{'alt': ..., 'neu': ...}]}`.
@@ -270,8 +272,8 @@ geändertem Absatz unter `local_delta.changed` mit beiden Texten; `conflicts` bl
 Der `apply`-Weg muss mitgeändert werden, sonst lehnt er jedes neue Proposal ab:
 
 - `prepare` (`:668`, Aufruf `:981`) verliert `keep`; die CLI-Option `--keep` (`:957-958`) entfällt.
-- `apply` ruft `prepare` erneut auf (`:805`) und vergleicht in der Key-Liste (`:807`)
-  `local_delta` statt `adaptations`/`keep`.
+- `apply` ruft `prepare` erneut auf (`:805`) und vergleicht die Einträge ohne `merged` und
+  `absorbed`; die Freigabe bestimmt die eingefügten Absätze, alles andere muss byte-gleich sein.
 - Journalfeld `kept` (`:830`) wird `absorbed` mit den freigegebenen IDs.
 - `SCHEMA` (`:27`) steigt von 1 auf 2: ein vor dem Update erzeugtes Proposal ist nicht mehr anwendbar.
   Der Plan sagt das ausdrücklich; es ist gewollt.
@@ -297,6 +299,12 @@ bleibt (lokaler Text wird gemeldet und ersetzt), nur Feldname und Option ändern
 Prüfschritt: `apply --absorb` schreibt den neuen Text plus genau die freigegebenen Absätze an ihrem
 Index; ein zweiter Lauf ohne Freigabe schreibt den neuen Text ohne sie; die dreizehn Tests laufen
 nach der Umstellung grün.
+
+Zwei weitere Tests erwarten heute einen `conflict` bei fremdem Text an einem neuen Ziel und werden
+mit umgestellt, weil D6 den Konflikt durch die gemeldete Abweichung ersetzt:
+`test_new_prototype_tree_collision_and_guarded_rollback` und
+`test_new_owned_diagnosis_collision_withholds_and_existing_local_edits_survive`. Die guarded
+Rollback-Mechanik selbst bleibt unverändert.
 
 ### Schritt 9: Ablauf im Rezept beschreiben
 
