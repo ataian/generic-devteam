@@ -11,3 +11,4 @@
 - **Scope:** the three parts of the plan on this checkout — suite reduction, the single-pass update, its new tests and the 5.0.0 version sources. Tickets, local commits and Fujiko review are authorized.
 - **Outside the scope:** push, release, installation into Hermes profiles, changes to running teams (`brann`, `elizabeth`, `jack`, `mal`) and to their configuration.
 - **Commits:** local only. A worker stages its assigned files and leaves `HERMES.md` out of the commit.
+- **Result (2026-12-06):** `b1d7849`, `16f2c20`, `c013d99`, `c5c8647` — 5.0.0, suite 347 → 189 tests (183 after the cuts plus six new), 454.6 s → 389.5 s, one review round per card, all approved, no push.
