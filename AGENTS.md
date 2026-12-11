@@ -1,17 +1,9 @@
-# Maker package changes
+# generic-devteam
 
-## Version and evidence
+Drei Verzeichnisse, drei Zwecke:
 
-Apply one SemVer bump per delivered Maker changeset or release. Update `SKILL.md` and `manifest.json` together.
-Use MAJOR for incompatibility, MINOR for compatible functionality, and PATCH for compatible fixes, docs, recipes or script extraction.
-Preserve historical commits and versions. Record package version and exact Maker commit separately in setup and update evidence.
+- `docs/` — Pläne, Specs, Reviews, Übergaben.
+- `dev/` — Werkstatt: Tests, Prüfrezept, Autorenstandard, Entwickler- und Koordinationsdatei.
+- `skill/` — der Maker selbst: genau das, was installiert und ausgeliefert wird.
 
-## Instruction changes
-
-Read and apply [CAC authoring](references/cac-authoring.md) before editing agent instructions.
-Keep durable role decisions in the SOUL templates. Role-template edits and live-team rollout require separate authorization.
-
-`test_brownfield_planning` caps the combined bytes of `skills/brownfield-feature-planning/SKILL.md` and each reference. Measure each affected pair with `wc -c` before and after prose edits. Prune or split `kanban-phase-release.md` to fit its near-full budget. Keep the ceiling.
-
-Use [Development verification](references/development-verification.md) for explicit Maker development or review only.
-Run `python3 -B -m unittest discover -s references -p 'test_*.py'` before committing package changes. Re-run after deletions because contract tests pin exact phrases.
+Regeln für Arbeit am Maker: `dev/AGENTS.md`. Autorenstandard für Agententexte: `dev/references/cac-authoring.md`.
