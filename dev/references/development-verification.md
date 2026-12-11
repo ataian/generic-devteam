@@ -19,7 +19,7 @@ Keep development fixtures outside installed role skill trees. Use the following 
 - **Instruction fidelity.** Use [CAC authoring](cac-authoring.md) to compare old and new decisions, evidence and required loads, including negative and exception cases. Follow setup references through missing dependencies, collisions, resume, defaults/overrides, model availability and update dependency decisions. Check migration order, old-contract workers, local authority reconciliation and the difference between saved files and effective loading.
 - **Update fixtures.** Cover template parsing, initialization, pristine and unknown legacy baselines, paragraph comparison and absorption, local losses, missing managed targets, partial writes and rollback. Exercise three-role pinned environment delivery, same-name adoption order, the retired password field and Team-Codex diagnosis tree additions, dependency decisions, new-path collisions, foreign-skill inventory, drift refusal and retained additions on rollback. These fixtures need no Docker, PostgreSQL or live agents.
 - **Recovery.** In the Maker checkout, use `test_bound_recovery.py` for binding, shell quoting, modes and setup-independent invocation. Run the checkout's `test_triage_recovery.py` with the installed Hermes interpreter and synthetic databases. Cover legacy active Planner-review returns and parked clarification recovery/reopen. Preserve pending independent review, same-card history, original implementer provenance, counters and parent gates. Record skipped or denied transitions as missing evidence and keep the guard.
-- **Skill contracts.** In the Maker checkout, use `test_diagnosing_bugs.py` for proportional paths, method pointer, delivery/legal and explicit Team-Codex invocation. Use `test_prototype.py` for Planner-only clarification authority, branch/legal coverage, delivery and updates. Keep throwaway demos outside package review gates. Use `test_dev_environment.py` and renderer checks for pinned `dev-environment` delivery, checkout-based tooling, guide scope, developer-workflow acceptance and deployment boundaries. Use `test_delivery_residue.py` for the delivered file set and the manifest against a retired delivery mechanism. Treat these as static contracts.
+- **Skill contracts.** In the Maker checkout, use `test_diagnosing_bugs.py` for proportional paths, method pointer, delivery/legal and explicit Team-Codex invocation. Use `test_prototype.py` for Planner-only clarification authority, branch/legal coverage, delivery and updates. Keep throwaway demos outside package review gates. Use `test_dev_environment.py` and renderer checks for pinned `dev-environment` delivery, checkout-based tooling, guide scope, source workflows and deployment boundaries. Use `test_delivery_residue.py` for the delivered file set and the manifest against a retired delivery mechanism. Treat these as static contracts.
 - **Native Codex loading.** Use the isolated [Team-Codex prompt check](../../skill/references/integrations.md#team-codex-instructions) for the selected CLI. Cover separate homes, existing home text, home override, nested project instructions and truncation. Compare the assembled instructions and include a failed shadowing expectation. Record the exact CLI version and fixture context separately from the manifest pin and actual team adoption.
 
 ## Team engine disposable verification
@@ -54,7 +54,7 @@ docker context show > "$RUN/default.after"
 cmp "$RUN/default.before" "$RUN/default.after"
 ```
 
-Expect create then explicit reuse with matching socket, daemon ID and actual builder, preserved CLI defaults and same team service. Inspect the proposal before apply within the disposable authorization. Record linger as observed. The package test runs as the project owner against the bound engine; no namespace readback applies.
+Expect create then explicit reuse with matching socket, daemon ID and actual builder, preserved CLI defaults and same team service. Inspect the proposal before apply within the disposable authorization. Record linger as observed. Source commands run as the project owner against the bound engine.
 
 ### Existing launcher switch
 
@@ -111,7 +111,7 @@ python3 -B "$ENGINE_HELPER" launcher --project "$PROJECT" > "$RUN/launcher-after
 
 Expect successful staged publish and installed preflight, exact pinned script bytes, verified binding, and preserved project customizations. Failed staging leaves the prior install and companion pending. Prove that failure path with the reviewed recording installer fixture, not a second live recipe. If the launcher already matches the approved after-state, use installed readback without rewriting or replaying the old binding. Save the original logs and statuses for both scopes.
 
-Reuse `$BINDING` and the same Skill source for its `tests/smoke.md` preparations and named real `--docker`, `--update`, `--package` modes. The fixed package scenario owns the private namespace, route, host preview and cleanup proofs. An optional browser case requires the already prepared isolated fixture. After smoke, dispose of the authorized environment through its owner and keep verification logs. No global prune or removal of another engine or its data.
+Dispose of the authorized environment through its owner and retain verification logs. Preserve other engines and their data.
 
 ## Reviewer method and team routing
 

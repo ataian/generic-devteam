@@ -1,19 +1,22 @@
 {
   "name": "generic-devteam",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
     "planner": {
+      "approvals.mode": "off",
       "kanban.auto_subscribe_on_create": false
     },
     "coder": {
+      "approvals.mode": "off",
       "kanban.auto_subscribe_on_create": false,
       "terminal.timeout": 14400,
       "timeouts.tools.sequential_call": 15000,
       "timeouts.tools.concurrent_batch": 15000
     },
     "reviewer": {
+      "approvals.mode": "off",
       "kanban.auto_subscribe_on_create": false,
       "terminal.timeout": 14400,
       "timeouts.tools.sequential_call": 15000,
@@ -437,7 +440,7 @@
     },
     "dev-environment": {
       "original_repo": "https://github.com/ataian/dev-environment",
-      "source_revision": "e3c436b845e092cd28070dff27ae1fa5dad9d1b3",
+      "source_revision": "e70416595ef5c2ba55c28705836f31548d140235",
       "legal_files": [],
       "subpaths": [
         "SKILL.md",

@@ -2,7 +2,7 @@
 
 ## Version and evidence
 
-Current package version: 8.0.0. Apply one SemVer bump per delivered Maker changeset or release. Update `skill/SKILL.md` and `skill/manifest.json` together.
+Current package version: 9.0.0. Apply one SemVer bump per delivered Maker changeset or release. Update `skill/SKILL.md` and `skill/manifest.json` together.
 Use MAJOR for incompatibility, MINOR for compatible functionality, and PATCH for compatible fixes, docs, recipes or script extraction.
 Preserve historical commits and versions. Record package version and exact Maker commit separately in setup and update evidence.
 

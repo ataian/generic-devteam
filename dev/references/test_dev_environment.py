@@ -9,8 +9,8 @@ MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 PINS = {
     "dev-environment": {
         "repo": "https://github.com/ataian/dev-environment",
-        "revision": "e3c436b845e092cd28070dff27ae1fa5dad9d1b3",
-        "version": "0.3.1",
+        "revision": "e70416595ef5c2ba55c28705836f31548d140235",
+        "version": "0.5.0",
         "subpaths": [
             "SKILL.md",
             "references/install.md",

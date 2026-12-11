@@ -392,7 +392,7 @@ class Engine:
     def propose(self, reuse=None, assigned=None):
         assigned = {} if assigned is None else assigned
         plan = dict(team=self.team, private_network=self.private_network, scope=self.scope(), reuse=reuse,
-                    linger=self.linger())
+                    docker_config=str(self.docker_config), linger=self.linger())
         try:
             self.prerequisites(create=reuse is None)
             if reuse is not None:
@@ -422,6 +422,9 @@ class Engine:
         require(plan["team"] == self.team and plan["private_network"] is self.private_network
                 and plan["scope"] == self.scope() and plan["action"] in {"create", "reuse"},
                 "approved engine scope changed or was unresolved")
+        # Older proposals did not record the path. Their other scope checks still apply.
+        require("docker_config" not in plan or plan["docker_config"] == str(self.docker_config),
+                "Docker context store changed since approval")
         require(plan["assignments_digest"] == digest(json.dumps(assigned, sort_keys=True).encode()),
                 "other team assignments changed since approval")
         if plan["action"] == "reuse":
@@ -472,7 +475,8 @@ class Engine:
         binding = self.binding(current, context, builder)
         require(expected is None or binding == engine_value(expected), "verified engine binding drift")
         self.check_assignment(assigned, context, builder, binding["daemon_id"])
-        return {"engine": binding, "linger": self.linger(), "scope": self.scope(), "readback": current}
+        return {"engine": binding, "docker_config": str(self.docker_config),
+                "linger": self.linger(), "scope": self.scope(), "readback": current}
 
     def apply(self, plan, *, resume=False, expected=None, assigned=None):
         assigned = {} if assigned is None else assigned
@@ -541,8 +545,7 @@ def launcher_snapshot(project):
             pointer = checkout / "AGENTS.md"
             if (state := file_state(pointer, exclusive=False)) is not None:
                 pointers[str(pointer)] = state
-    before = {"engine": config.get("engine"), "files": {name: state["sha256"] for name, state in inventory.items()},
-              "pointers": {path: state["sha256"] for path, state in pointers.items()}}
+    before = {"engine": config.get("engine"), "files": inventory, "pointers": pointers}
     return {"project": str(project), "before": before, "inventory": inventory, "pointers": pointers}
 
 
