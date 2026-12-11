@@ -106,6 +106,7 @@ class EngineTests(unittest.TestCase):
             "context": "devteam-sample", "endpoint": self.target.endpoint,
             "daemon_id": "sample-daemon", "rootless": True, "builder": "devteam-sample",
         })
+        self.assertEqual(observed["docker_config"], str(self.base / ".docker"))
         self.assertEqual(observed["linger"], "unknown")
         self.assertFalse(any("use" in command for command in self.writes))
         self.writes.clear()
@@ -119,6 +120,9 @@ class EngineTests(unittest.TestCase):
 
     def test_shared_or_drifted_target_stops_before_writes(self):
         plan = self.target.propose()
+        with patch.object(self.target, "docker_config", self.base / "other-store"):
+            with self.assertRaisesRegex(ValueError, "Docker context store changed"):
+                self.target.apply(plan)
         self.runtime_tool.write_text("changed fixture tool")
         with self.assertRaisesRegex(ValueError, "executable drift"):
             self.target.apply(plan)
@@ -167,12 +171,25 @@ class EngineTests(unittest.TestCase):
         self.assertIsNone(launcher_snapshot(project)["before"])
         install.mkdir()
         prior = {"endpoint": "unix:///old.sock", "daemon_id": "old"}
-        (install / "dev.json").write_text(json.dumps({"engine": prior, "checkouts": {}}))
+        checkout = project / "app"
+        checkout.mkdir()
+        (checkout / ".git").mkdir()
+        pointer = checkout / "AGENTS.md"
+        pointer.write_text("# local guide\n")
+        pointer.chmod(0o640)
+        (install / "dev.json").write_text(json.dumps({
+            "engine": prior, "checkouts": {"app": {"host_path": str(checkout)}},
+        }))
         launcher = install / "dev.sh"
         launcher.write_text("# local edit\n")
         snapshot = launcher_snapshot(project)
         self.assertEqual(snapshot["before"]["engine"], prior)
-        self.assertEqual(snapshot["before"]["files"]["dev.sh"], snapshot["inventory"]["dev.sh"]["sha256"])
+        self.assertEqual(snapshot["before"]["files"], snapshot["inventory"])
+        self.assertEqual(snapshot["before"]["pointers"], snapshot["pointers"])
+        self.assertEqual(snapshot["before"]["pointers"][str(pointer)]["mode"], 0o640)
+        pointer.chmod(0o600)
+        self.assertNotEqual(snapshot["before"], launcher_snapshot(project)["before"])
+        pointer.chmod(0o640)
         launcher.write_text("# another edit\n")
         self.assertNotEqual(snapshot, launcher_snapshot(project))
 

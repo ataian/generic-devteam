@@ -81,7 +81,7 @@ env HOME="$CODEX_PROCESS_HOME" CODEX_HOME="$CODEX_HOME" PONYTAIL_DEFAULT_MODE=fu
 ```
 
 - **Login.** If device login is unavailable, use the current official regular login in the same team context. Guide the user through protected input. Keep tokens out of chat, arguments and logs. Verify Codex access separately from Hermes auth. Skip blanket auth-file copies and auth proxies.
-- **Tasks.** Use the same process-local HOME/CODEX_HOME through unchanged Hermes `codex`. Add no wrapper. Preserve unrelated `CODEX_HOME/config.toml` entries. Set confirmed native `model` and `model_reasoning_effort`. Retain the supported `model_provider` and definition for any confirmed custom route.
+- **Tasks.** Use the same process-local HOME/CODEX_HOME through unchanged Hermes `codex` for start and resume. Bind both Docker variables through [Docker defaults](#team-docker-defaults). Add no wrapper. Preserve unrelated `CODEX_HOME/config.toml` entries. Set confirmed native `model` and `model_reasoning_effort`. Retain the supported `model_provider` and definition for any confirmed custom route.
 - **Reasoning.** Coder reads the configured model and defaults to `CODEX_REASONING_DEFAULT`. CLI overrides can exceed that default. Keep `CODEX_REASONING_MAX` in SOUL policy without a new config key. Check supported levels and access through native readbacks. Skip higher-reasoning experiments.
 - **Discovery.** Deliver skills to `CODEX_PROCESS_HOME/.agents/skills/<name>/` and unchanged [VoltAgent originals](#codex-agents) to `CODEX_HOME/agents/`. Read effective config and skill roots, including compatible `CODEX_HOME/skills`, project/ancestor `.agents/skills`, project config, admin/system sources and inherited overrides. Separate homes reduce personal inheritance without sandboxing. Preserve personal files and project tool paths. Resolve binding failures without copying personal state.
 
@@ -129,11 +129,10 @@ Follow the CAC journal and backup steps. After drift checks, recheck native acti
 <a id="dev-environment"></a>
 ## dev-environment — Planner, Coder, Reviewer
 
-- **Source.** [ataian/dev-environment](https://github.com/ataian/dev-environment) at `e3c436b845e092cd28070dff27ae1fa5dad9d1b3`. Acquire `upstream_components.dev-environment.subpaths` from the named repository; never a branch tip, working copy or development path. Do not install `HERMES.md`, `.hermes/`, `docs/`, `.gitignore`, `tests/` or `references/development-verification.md`.
+- **Source.** [ataian/dev-environment](https://github.com/ataian/dev-environment) at `e70416595ef5c2ba55c28705836f31548d140235`. Acquire `upstream_components.dev-environment.subpaths` from that exact commit. The reviewed revision is local-only until published to the source repository; normal remote acquisition requires publication. Never substitute a branch tip, working copy, development path or different commit. Do not install `HERMES.md`, `.hermes/`, `docs/`, `.gitignore`, `tests/` or `references/development-verification.md`.
 - **Deliver.** In each profile named by `targets`, check native names and all resolved skill candidates for collisions. After ownership, local-edit and approval checks, copy the selected files unchanged to `<ROLE_HOME>/skills/dev-environment/` with their repository-relative paths. Compare complete file sets and bytes with the pinned Git objects. Take modes from the pinned tree: `scripts/dev.sh` and `scripts/run-in-tools.sh` are `100755`; `SKILL.md`, `references/install.md`, `references/toolchain.md`, `scripts/dev-runner.py` and `scripts/install.py` are `100644`.
 - **Verify.** Read back one unambiguous native discovery entry, load `SKILL.md`, and resolve `references/install.md` and `references/toolchain.md` from it. A manifest row, successful copy or file hash alone is not a loading check; either unresolved reference leaves delivery incomplete. In the Planner profile this load is the environment-reference check; it does not replace the separate `grilling` and `domain-modeling` loads.
-- **Project use.** Setup delivers files only. At project installation the authorized setup operator applies the installer to the actual project root; ordinary team setup does not build the project or start services. Team-Codex reaches the generated project guide through the checkout; no second Codex skill installation.
-- **Project grants.** For Maker-managed teams, the authorized operator uses the shared [Maker command grant operation](setup.md#project-command-grants) in place of the pinned installer's Hermes grant instructions. It also applies on [every team update](update.md#prepare-and-review-one-team). Project installation grants no role authority to edit its own profile.
+- **Project use.** The Maker updates a verified existing launcher under the [launcher handoff](#project-launcher-handoff). With no launcher, the Maker leaves first installation to the Planner on project request. The Planner uses the published private binding. Team-Codex reads the project guide through the checkout; no second Codex skill installation. Maker-managed roles use the [profile approval mode](setup.md#role-command-approvals); the upstream standalone entries do not apply.
 - **Existing-team adoption.** A 3.1.1 Planner home already has an owned `dev-environment` tree at this same discovery name. Stage the pinned tree outside discovery, back up the old tree, and retire it before installing this tree; never merge over it or retire it after the replacement is installed. Follow [environment adoption](update.md#environment-skill-adoption-400).
 - **Record and recover.** Record commit, installed root, inventory with hashes and modes, and discovery/load readbacks in the private setup/update record. Keep saved-file, native-loading and runtime evidence separate. Use guarded file-update rollback; added files need separate removal approval.
 
@@ -141,7 +140,7 @@ Follow the CAC journal and backup steps. After drift checks, recheck native acti
 
 The confirmed operator runs the Maker helper as the account that owns the launcher, writable checkouts and project cache. Use the same stable team key on resume. Resolve other team assignments from verified private records. Compare key, endpoint, daemon ID, Context, builder and dedicated data root. Stop for missing ownership or ambiguous assignment. Export a private JSON object mapping **other** team keys to their five-field bindings as `$ASSIGNMENTS`. Use `{}` only after verifying no other assignment exists. Refresh and compare it with the approved inventory before each apply. Keep these records and outputs outside each project and skill tree.
 
-Before approval, run the read-only proposal with absolute paths under the existing private record area. The examples use `$ENGINE_HELPER` for the reviewed Maker `references/team_engine.py`. Use the first command for create or the second for explicit reuse. `$SELECTED` is the inspected five-field binding for the team's dedicated service. Reuse verifies the actual names and never reconfigures its networking. Add `--private-network` to a **create** proposal only when the team explicitly wants an engine that publishes nothing on the host; package tests do not need it.
+Run the engine helper in the confirmed engine-owner environment, without inherited Docker or Buildx target overrides. Use the same account HOME for proposal, apply and readback. Before approval, run the read-only proposal with absolute paths under the existing private record area. The examples use `$ENGINE_HELPER` for the reviewed Maker `references/team_engine.py`. Use the first command for create or the second for explicit reuse. `$SELECTED` is the inspected five-field binding for the team's dedicated service. Reuse verifies the actual names and never reconfigures its networking. Add `--private-network` to a **create** proposal only when the team explicitly wants an engine that publishes nothing on the host.
 
 ```sh
 umask 077
@@ -151,7 +150,7 @@ python3 -B "$ENGINE_HELPER" propose --team "$TEAM_KEY" --assignments "$ASSIGNMEN
 
 Record `create`, `reuse` or `conflict`, exact owner and targets, approved proposal hash, required prerequisites and linger. A missing prerequisite blocks the affected step until operator action. Linger off or unknown means logout persistence is not assured. The helper does not change it. Dedicated rootless Docker isolates engine state. Processes sharing the Unix account share its access. Preserve all prior Docker state, contexts, CLI defaults and grants. Direct Docker calls retain their existing scope.
 
-After the existing setup/update approval, verify its proposal hash, re-inspect affected state and run:
+After the existing setup/update approval, verify its proposal hash and re-inspect affected state. Use fresh private run paths for the results and temporary `$BINDING`. Run each command only after the previous one succeeds:
 
 ```sh
 umask 077
@@ -160,45 +159,72 @@ python3 -B -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["e
 python3 -B "$ENGINE_HELPER" readback --proposal "$ENGINE_PROPOSAL" --assignments "$ASSIGNMENTS" --expect "$BINDING" > "$ENGINE_READBACK"
 ```
 
-Stop the sequence on any failed command. Confirm the dedicated service, live daemon owner/ID, Unix endpoint, data root, exact Context, Docker-driver builder, preserved CLI defaults and assignment check. Record linger readback separately. After verification, save and read back only the five engine fields `context`, `endpoint`, `daemon_id`, `rootless`, `builder` at `confirmed_bindings.team_engine`. Private records, proposals, ownership evidence and other assignments stay with Maker. On a partially created engine, compare pending scope, expected files and actual unit, socket/data, Context and builder. Use `apply --resume` with the same create proposal only for verified own progress. If a binding was already read back, use `readback --expect "$BINDING"` and stop on drift. Preserve ambiguous partial state for the operator.
+Stop the sequence on any failed command. Confirm the dedicated service, live daemon owner/ID, Unix endpoint, data root, exact Context, Docker-driver builder, preserved CLI defaults and assignment check. Record linger readback separately. After verification, save and read back the five engine fields `context`, `endpoint`, `daemon_id`, `rootless`, `builder` at `confirmed_bindings.team_engine`. Record the separate `docker_config` from helper readback, the actual absolute context store. Require apply and readback to agree. Private records, proposals, ownership evidence and other assignments stay with Maker. On a partially created engine, compare pending scope, expected files and actual unit, socket/data, Context and builder. Use `apply --resume` with the same create proposal only for verified own progress. If a binding was already read back, use `readback --expect "$BINDING"` and stop on drift. Preserve ambiguous partial state for the operator.
 
 ### Private network readback
 
-The package test runs as the project owner against the bound engine and needs no namespace readback. Ordinary team workflows and reuse need no private mode.
+Ordinary team workflows and reuse need no private-network mode.
 
 ### Project launcher handoff
 
-`$SKILL` is the verified delivered pin, with its binding-aware `scripts/install.py` and toolchain guide. A pin without this interface leaves the launcher step pending. Standalone installations select `--context` and `--builder` per the Skill. A Maker first installation, once separately requested as project work, gives the installer only the verified binding JSON:
+`$SKILL` is the verified delivered pin, with its binding-aware `scripts/install.py` and toolchain guide. A pin without this interface leaves the launcher step pending. Standalone installations select `--context` and `--builder` per the Skill. A Maker first installation belongs to the Planner on project request. Read `Docker-Kontext` and the absolute `Engine-Bindung` from project-root `HERMES.md` under `## Team-Infos`. Require the export's context to match the note. Use the Skill's project-specific render and the exact binding:
 
 ```sh
-python3 -B "$SKILL/scripts/install.py" --project "$PROJECT" --engine "$BINDING"
+python3 -B "$SKILL/scripts/install.py" --project "$PROJECT" --rendered "$STAGING" --engine "$BINDING"
 ```
 
-For an approved update of an existing installation, inspect the canonical project and known managed launcher targets before approval:
+For an existing installation, inspect the canonical project and known managed launcher targets before approval:
 
 ```sh
 python3 -B "$ENGINE_HELPER" launcher --project "$PROJECT" > "$LAUNCHER_SNAPSHOT"
-python3 -B -c 'import json,sys; v=json.load(open(sys.argv[1]))["before"]; assert v is not None; print(json.dumps(v))' "$LAUNCHER_SNAPSHOT" > "$APPROVED_BEFORE"
 ```
 
-The snapshot distinguishes absent installation from an installed launcher and records the exact prior `engine` (null when absent), file digests and modes, and absolute checkout guide pointer paths. Compare the inspected targets with the recorded pristine baseline and inventory local adaptations and other helpers. Before writing, verify owned targets, approved hashes/modes/binding, project/checkout ownership and retained backups. Pass only the approved `{engine, files, pointers}` JSON to the installer. Preserve config, commands, Compose, custom helpers and guide prose. If a local edit intersects generated guide or shipped script bytes, resolve its preservation in the advance proposal. Stop before replacement if the approved candidate would lose it or provenance is unknown.
+- **Absent:** `before: null`. Skip installer application. Treat partial, unsafe or ambiguous installs as conflicts.
+- **Approve:** Compare the installed targets with the recorded pristine baseline. Inventory local adaptations and other helpers. The snapshot's `before.engine` is the exact prior object or null. Each existing managed `files` entry (relative to `dev/`) and `pointers` entry (absolute Git checkout `AGENTS.md` path) contains `sha256` and integer `mode`. Approve and save the exact `before` object as private `$APPROVED_BEFORE`. Refresh legacy digest-only approvals before applying.
+- **Preserve:** Keep checkouts, commands, cache, services, Compose, custom helpers and guide prose outside the generated block. The installer regenerates that block and checks checkout pointers. This source-only pin drops `package_test` and `test_services` and removes the package-test built-ins. Identify consumers of removed behavior before approval. Keep the prior installation if preserving this behavior is required and its replacement is unresolved. Reconcile local changes that intersect the generated guide or shipped script bytes. Unknown script provenance, unresolvable edits or malformed guide markers block replacement.
+- **Apply:** Re-snapshot immediately before installation and require exact equality, including inventories and modes. Verify project/checkout ownership and retained backups. Pass only the approved `{engine, files, pointers}` JSON to the installer. Set `TEAM_DOCKER_CONFIG` to the actual absolute context store from the engine readback. Pass it as `DOCKER_CONFIG` for installer and installed preflight. Omit `--rendered` for a launcher-only update.
 
 ```sh
-python3 -B "$SKILL/scripts/install.py" --project "$PROJECT" --engine "$BINDING" --before "$APPROVED_BEFORE"
+DOCKER_CONFIG="$TEAM_DOCKER_CONFIG" python3 -B "$SKILL/scripts/install.py" \
+  --project "$PROJECT" --engine "$BINDING" --before "$APPROVED_BEFORE"
 ```
 
-The installer stages the launcher and merged config, runs staged preflight, and publishes only on success. A stale digest or prior binding blocks replacement. When installed state already matches the approved after-state, skip installer application. After either route, run these installed readbacks:
+The installer stages the launcher and merged config, runs staged preflight, and publishes only on success. Stale digests, modes or prior bindings block replacement. When installed state already matches the approved after-state, skip installer application. After either route, run these installed readbacks in order and stop on the first failure:
 
 ```sh
 cmp "$SKILL/scripts/dev.sh" "$PROJECT/dev/dev.sh"
 cmp "$SKILL/scripts/dev-runner.py" "$PROJECT/dev/helpers/dev-runner.py"
 cmp "$SKILL/scripts/run-in-tools.sh" "$PROJECT/dev/helpers/run-in-tools.sh"
-"$PROJECT/dev/dev.sh" preflight
-python3 -B -c 'import json,sys; b,c=(json.load(open(p)) for p in sys.argv[1:]); assert c["engine"] == b' "$BINDING" "$PROJECT/dev/dev.json"
+DOCKER_CONFIG="$TEAM_DOCKER_CONFIG" "$PROJECT/dev/dev.sh" preflight
+python3 -B -c 'import json,sys; b,c=(json.load(open(p)) for p in sys.argv[1:]); sys.exit(0 if c["engine"] == b else "installed engine differs from the verified binding")' "$BINDING" "$PROJECT/dev/dev.json"
 python3 -B "$ENGINE_HELPER" launcher --project "$PROJECT" > "$LAUNCHER_READBACK"
 ```
 
-Compare modes, guide/pointer and retained customization against approved state. Read back the live engine and private result before marking complete. On failed staged preflight, prior files remain. Keep the approved before-state and its backup, record the failure, resolve the exact blocker and retry the same step only if prior state still matches. If publication finished before the record advanced, accept only the verified approved after-state through installed readbacks. Do not pass stale prior binding/digests to the installer again. Mixed or unexplained state needs guarded reconciliation against backup and intended outputs before any writes. A no-op needs the same readbacks. Maker's file updater performs none of these runtime or project writes.
+Compare modes, the regenerated guide block, guide/pointer targets and retained customizations against approved state. Check launcher executability and full equality of `dev.json.engine` to `$BINDING`, including all five fields. Any installed readback failure keeps the new defaults inactive. Use the verified owned backup to restore the prior usable installation when recovery requires it and current state still matches recorded writes. Read back the live engine and private result before marking complete. On failed staged preflight, prior files remain. Keep the approved before-state and its backup, record the failure, resolve the exact blocker and retry the same step only if prior state still matches. If publication finished before the record advanced, accept only the verified approved after-state through installed readbacks. Do not pass stale prior binding/digests to the installer again. Mixed or unexplained state needs guarded reconciliation against backup and intended outputs before any writes. A no-op needs the same readbacks. Maker's file updater performs none of these runtime or project writes.
+
+### Team Docker defaults
+
+**Prerequisites:** Verified engine, exact Skill delivery in all three roles and, for an existing installation, successful installed [launcher readbacks](#project-launcher-handoff). For confirmed absence skip the project installer. Keep existing defaults until these prerequisites pass. Use the existing approval, backup and activity guards on update.
+
+1. **Publish the binding.** Use the exact five-field object in `confirmed_bindings.team_engine`. Publish it as a regular mode-0600 JSON file in the existing mode-0700 private Planner `devteam/` area, outside project and skill/discovery trees. Use a persistent filename such as `engine-<JSON SHA-256>.json` so a prior note keeps resolving to its prior export until replaced. Check ownership and access from the Planner profile. Reuse an exact verified file or publish atomically and read back the complete object. In canonical project-root `HERMES.md`, add or replace only these entries under `## Team-Infos`, creating the file or section if absent:
+
+   ```text
+   Docker-Kontext: <confirmed context>
+   Engine-Bindung: <absolute binding JSON path>
+   ```
+
+   Preserve Planner board/workspace entries and all other bytes. Back up existing bytes/mode and recheck drift before an atomic edit. Resolve ambiguous, duplicate or foreign targets before writing. Read back both values against the same export and confirmed record. With no checkout, use the confirmed project root if available. If the root itself is unavailable, keep the export and record project-note publication pending.
+2. **Hermes roles.** In each actual Planner, Coder and Reviewer home, update only `DOCKER_CONTEXT` and `DOCKER_CONFIG` in the profile's `.env`. Use the exact context and absolute store from engine readback, even if the role's process HOME differs. Add each name once to the existing `terminal.env_passthrough` list in that profile's `config.yaml`. Keep other entries and their order. Use the effective native configuration and environment sources to verify both values reach the role terminal. Preserve unrelated overrides, configuration, file modes and secrets. If an effective Docker override conflicts, report its source and hold the affected binding pending for approved reconciliation.
+3. **Team-Codex.** Check the selected CLI supports `shell_environment_policy.set`. When supported, merge the two literal string values into that table in the actual team `$CODEX_HOME/config.toml`:
+
+   ```toml
+   [shell_environment_policy.set]
+   DOCKER_CONTEXT = "<confirmed context>"
+   DOCKER_CONFIG = "<actual absolute context store>"
+   ```
+
+   Edit only those keys, including when the existing TOML defines them with dotted or inline syntax. Preserve all other TOML and shell policy entries. Compare parsed TOML before and after except for the two owned keys. Verify the parsed values, precedence and actual store in the unchanged team config HOME, separate process HOME and project cwd. Check both `exec` and `exec resume` recipes use those same homes. If the selected CLI lacks this setting, keep its existing TOML and use the [Coder start/resume fallback](../templates/roles/coder.SOUL.md.template) and verify that the supported environment policy forwards both exact values to Codex child shells. If neither route resolves, report the exact capability or policy blocker. Check configuration and binding sources without a model call or test task.
+4. **Read back and recover.** Record the export and note, prior/expected profile and TOML state, and per-target readbacks privately. Resume only from matching approved prior or verified after-state. On a partial write or failed readback, keep the companion pending. Restore affected prior entries from verified backups when rolling back, after checking for drift. Keep prior exports, engines, data and the shared Docker default intact. Never run `docker context use`. Direct Docker calls are allowed. A separately launched worker needs the same context and store unless its profile supplies both. The project guide still owns project build, check and test commands.
 
 <a id="prototype"></a>
 ## Owned prototype — Planner only

@@ -231,7 +231,7 @@ class ReasoningContractTests(unittest.TestCase):
         settings = MANIFEST.get("settings", {})
         self.assertEqual(set(settings), {"planner", "coder", "reviewer"})
         for role, values in settings.items():
-            expected_keys = {"kanban.auto_subscribe_on_create"}
+            expected_keys = {"approvals.mode", "kanban.auto_subscribe_on_create"}
             if role != "planner":
                 expected_keys.update(("terminal.timeout", "timeouts.tools.sequential_call", "timeouts.tools.concurrent_batch"))
             self.assertEqual(set(values), expected_keys)

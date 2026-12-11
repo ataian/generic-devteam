@@ -23,8 +23,7 @@ Store all confirmed raw data in the single JSON block. Use [Setup](../references
 - Native configuration only: fixed Planner/Hermes-Coder reasoning and Codex model ID. Add no role-render fields for them.
 - Coder render paths: verified absolute `CODEX_BINARY` entrypoint, process home `CODEX_PROCESS_HOME`, config home `CODEX_HOME`. Use raw paths without shell quoting. Match process HOME to `confirmed_bindings.roles.team-codex.home`.
 - `confirmed_bindings.roles`: `planner`, `coder`, `reviewer` and `team-codex`, each with actual `id` and canonical `home`. Use actual process HOME for `team-codex`.
-- `confirmed_bindings.command_allowlists`: map `planner`, `coder` and `reviewer` to their verified native arrays of command strings. A missing role key is unknown; `[]` is a verified empty list.
-- `confirmed_bindings.team_engine`: verified `context`, `endpoint`, `daemon_id`, `rootless` and `builder`; absent until live readback passes. Keep stable team key, operator, dedicated paths, linger, approval and pending/verified evidence in target/progress records. Export only the binding to the project installer.
+- `confirmed_bindings.team_engine`: verified `context`, `endpoint`, `daemon_id`, `rootless` and `builder`; absent until live readback passes. Keep stable team key, operator, dedicated paths, linger, approval and pending/verified evidence in target/progress records. Record the separate absolute Docker context store from helper readback. Export only the five engine fields as persistent private JSON for the Planner and installer. Record the path and the two Maker-owned project note entries.
 - `confirmed_bindings.triage_recovery`: `python` from verified dispatcher interpreter, `script` from installed Planner skill, `db` from dispatcher resolution of confirmed board DB, `planner_profile` from confirmed technical Planner ID.
 
 ```json
@@ -42,7 +41,8 @@ Per target, record actual native identity or exact path, configuration source, p
 - Required shared dependency availability and established interface readbacks: pending.
 - Per-role model/provider/reasoning settings, effective overrides, and native configuration readbacks: pending.
 - Team Docker engine and dev-environment integration: pending. Record exact approved create/reuse, prior state, prerequisite blockers, owner, unit/socket/data root, verified Context/daemon/builder, linger and JSON readbacks. Even without a checkout the engine gate applies.
-- Docker grants: the `docker`, `docker *`, `docker-compose` and `docker-compose *` entries in all three profiles cover all operations on any daemon accessible to the CLI, including an alternate context or remote daemon. They are not project-scoped, can affect other workloads, and do not override existing deny rules. Record the native readback.
+- Per actual role: effective `approvals.mode` string `"off"`, management source and any refusal. Preserve existing deny rules, native stops, command lists and unrelated settings.
+- Docker defaults: prior/expected profile `.env` and passthrough values, actual Team-Codex config/process homes, TOML policy or supported fallback, and readbacks for both start and resume. Record exact pending bindings and retain backups.
 - Team-Codex process HOME, separate CODEX_HOME, binary, protected access location/status, and Git identity configuration readbacks: pending.
 - Team-Codex instructions: source template path/hash and Maker SemVer/commit, confirmed homes/cwd, target path, previous and installed hashes/modes, backup location, effective instruction sources in order, override/limit and full-content results: pending.
 - Board/workspace, bank ownership and per-role memory bindings, selected analysis integration and target paths for Planner, Reviewer and Team-Codex: pending.
