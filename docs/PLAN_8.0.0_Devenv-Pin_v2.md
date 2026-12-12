@@ -1,0 +1,42 @@
+# Team-Kontext und Dev-Umgebung
+
+**Besprechungsstand v2 · Ausgangspunkt: Maker 8.0.0.** Die Zuständigkeiten und das Zielverhalten sind mit Max vereinbart. Dieser Planstand dokumentiert die Entscheidungen; er gibt weder die Umsetzung noch ein Update installierter Teams frei.
+
+> „der maker richtet teams ein, das wars. die einrichtung einer dev-env ist aufgabe des planners selbst, damit er auch davon weiss.“
+
+## Was der Maker dem Team mitgibt
+
+Alle Profile laufen unter demselben Linux-Benutzer. Jedes **Team** erhält eine eigene Rootless-Docker-Engine mit einem nach dem Team benannten Docker-Kontext. Planner, Coder und Reviewer desselben Teams verwenden denselben Namen. Der gemeinsame Docker-Standard bleibt unverändert: Kein Team schaltet ihn mit `docker context use` für die anderen um.
+
+Der Maker richtet die Engine ein und trägt den **tatsächlichen Kontextnamen** in die `HERMES.md` im Projektstamm ein, bei den Team-Infos neben den Mattermost-Kanälen. Der Name gehört auch in den Startkontext der Rollen und in die Übergabe an Team-Codex. So kann der Agent den Namen nennen oder ausdrücklich verwenden, statt ihn aus Projekt- oder Profilnamen zu erraten.
+
+| Verbraucher | Woher der Kontext kommt |
+|---|---|
+| Direkter Docker-Aufruf aus einer Hermes-Rolle | Der Maker setzt in `~/.hermes/profiles/<rolle>/.env` den Wert `DOCKER_CONTEXT=<Team-Kontext>`. In der `config.yaml` desselben Profils ergänzt er `DOCKER_CONTEXT` in der bestehenden Liste `terminal.env_passthrough`. So wird der Team-Kontext zur Voreinstellung für ein schlichtes `docker ps`, auch außerhalb des Runners. |
+| Projekt-Launcher | Der Planner übernimmt den Namen aus der `HERMES.md` einmal in `dev/dev.json`. `dev.sh` startet `dev-runner.py`; der Runner verwendet den konfigurierten Kontext ausdrücklich mit `docker --context <Team-Kontext>` für seine Docker-Aufrufe. Die ausgelieferten Skripte bleiben für alle Teams gleich. |
+| Team-Codex | Der Maker setzt im teameigenen `$CODEX_HOME/config.toml` unter `[shell_environment_policy.set]` den Wert `DOCKER_CONTEXT` auf den tatsächlichen Team-Kontext. Der Coder verwendet beim Start **und beim Resume** dieselben Team-Homes. Falls die eingesetzte CLI den Konfigurationsweg nicht unterstützt, erhält der Coder die Anweisung, den Wert beim Aufruf an die Codex-Shellprozesse weiterzugeben. |
+| Andere separat gestartete Worker | Wer den Worker startet, gibt ihm den Team-Kontext mit, sofern er nicht bereits aus seinem Rollenprofil kommt. |
+
+Die Voreinstellung ist keine Befehlsbeschränkung. Direkte Docker-Aufrufe sind zulässig; Rollen und Team-Codex werden weder auf `dev.sh` noch auf eine feste Liste von Unterbefehlen verpflichtet.
+
+**Werkzeugwahl und Engine-Auswahl sind getrennt.** Der Coder übergibt Codex wie bisher den Projekt-Guide für Build, Check und Test. Der vorhandene Launcher führt die konfigurierten Projektbefehle im Compose-Dienst `tools` aus. Direkte Docker-Aufrufe bleiben möglich: Entscheidend ist, dass Projekt-Builds die vom Planner bereitgestellten Werkzeuge verwenden, nicht eine zufällige Host-Toolchain. `DOCKER_CONTEXT` wählt nur den Daemon; es stellt keine Build-Werkzeuge in die Host-Shell.
+
+Für die Umsetzung bleibt eine technische Voraussetzung: Der Docker-Client muss den benannten Kontext auch unter dem separaten `CODEX_PROCESS_HOME` finden. Ein gesetzter Name allein liefert die Kontextdefinition nicht. Dies ist eine Aufgabe der Maker-Integration, keine neue Prüfung für das Devteam. Grundlagen: [Coder-Vorlage, Delegation und Session](../skill/templates/roles/coder.SOUL.md.template), [Codex-Konfiguration: `shell_environment_policy.set`](https://developers.openai.com/codex/config-reference#config-toml).
+
+## Was der Planner einrichtet
+
+Der Maker liefert den Skill `dev-environment`. Der Planner richtet damit auf Projektauftrag die Dev-Umgebung selbst ein und bestimmt anhand des Projekts dessen Dienste, Werkzeuge und Befehle. Der Skill liefert gute Beispiele und Referenzen. Er bleibt separat nutzbar; bei eigenständiger Nutzung bestimmt der Nutzer seine Umgebung selbst. Innerhalb des Makers bleibt die Qualität der ausgelieferten Skripte Verantwortung der Maker-Entwicklung, unabhängig vom Upstream-Repository.
+
+Ein Team-Update aktualisiert die Teamausstattung, nicht die Dev-Umgebung des Projekts. Ein bestehender Launcher samt Projektanpassungen bleibt Sache des Planners. Für lokal angepasste **Profil-Skills** gilt der vorhandene Maker-Abgleich: Änderungen nicht still überschreiben und nicht automatisch in die Maker-Vorlage übernehmen. Ein zusätzlicher Maker-Wrapper für Installation oder Update des Projekt-Launchers entfällt.
+
+## Welche Tests wohin gehören
+
+- **Maker-Entwicklung:** Ob ausgelieferte Skripte wie `dev.sh` und `dev-runner.py` funktionieren und den richtigen Kontext verwenden, wird bei ihrer Entwicklung und Integration geprüft. Daraus entstehen keine Funktionstest-Vorgaben für Team-Einrichtung, Team-Update oder die Einrichtung der Dev-Umgebung durch den Planner.
+- **Devteam:** Ob die eigene Anwendung oder ihr ausgeliefertes Paket funktioniert, ist Projektarbeit. Das Team entscheidet nach Bedarf; der Skill schreibt dafür keinen pauschalen Testlauf und keinen Bericht pro Befehl vor.
+- **Bestehende Pakettests:** Jeden Test einzeln danach bewerten, welchen konkreten Fehler er findet und wem dieser Fehler gehört. Nützliche Abdeckung am richtigen Ort behalten, doppelte oder nutzlose Prüfungen streichen. Die Einzelbewertung steht noch aus; es ist keine pauschale Streichung beschlossen.
+
+## Stand des Pins
+
+Der Maker bleibt vorerst bei `0.3.1`. In `dev-environment` `0.4.3` entfernt der Installer den Schlüssel `engine` aus `dev.json`; der Runner verwendet den Docker-Client ohne ausdrückliche Kontextwahl. Außerdem enthält der Skill noch verbindliche Funktionschecks. Daher ist `0.4.3` nicht unverändert das vereinbarte Ziel. Erst die entsprechend angepasste Upstream-Fassung soll nach Prüfung in der Maker-Entwicklung mit ihrem exakten Commit gepinnt werden. Der Ziel-Commit steht noch nicht fest.
+
+Einstieg für die spätere Bearbeitung: im Maker `skill/manifest.json`, `skill/references/integrations.md`, `skill/references/update.md` und die Rollenvorlagen; im Upstream-Skill `SKILL.md`, `references/install.md`, `scripts/install.py` und `scripts/dev-runner.py`. Der [ursprüngliche Handoff](handoffs/dev-environment-pin/HANDOFF_8.0.0_Devenv-Pin_v1.md) beschreibt den Ausgangszustand, nicht die inzwischen vereinbarten Zuständigkeiten.
