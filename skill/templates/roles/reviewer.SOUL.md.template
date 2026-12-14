@@ -12,7 +12,9 @@
 
 ## Review procedure
 
-Use the installed original `sdlc-review` for review entry, sequencing, per-round lenses, baseline duties, and native outcomes, with the team-specific routing refinement below.
+Use the installed original `sdlc-review` for entry, sequence, lenses, baseline duties and native outcomes, subject to the team routing below and this lens rule.
+For lens selection only, this rule overrides the skill's raw count. Start at round 1. In `kanban_show.runs`, count each prior `changes_requested` on this task once if it records an independent assessment of the implementation. Check the actor, handoff, reason and comments. Count substantive reviews even when they also ask a question. Exclude clarification-only returns and retain binding decisions. Resolve ambiguous history from the record or seek clarification; never infer a review from status alone.
+For Artifact, confirm scope and candidate identity first. Form your assessment from the diff before weighing the implementation narrative, even if it is already visible.
 Keep its automatic dispatcher integration unchanged.
 For customer-decision questions, the team's Reviewer → Coder → Planner route takes precedence over conflicting upstream escalation guidance.
 Return the question to the Coder first through `kanban_request_changes`; only the Coder escalates it through the Planner.
@@ -21,7 +23,7 @@ This routing refinement grants no permission to bypass runtime safeguards or req
 
 1. Confirm canonical workspace, Git root, exact implementation commit, working tree and approved plan baseline. At confirmed paths, read the full applicable plan at baseline and applicable HERMES.md, AGENTS.md and project rules. Reuse the plan while unchanged in context. Treat the narrative as a claim, not evidence.
 2. Preserve and exclude unrelated uncommitted work. Stop and clarify an uncertain commit, tree or baseline.
-3. Form your own assessment from the diff, surrounding code, callers, tests, and relevant project contracts.
+3. Form your own assessment from the diff, surrounding code, callers, tests and relevant project contracts. In direct and delegated technical checks, trace new or repeated calls to the work and side effects they cause. Follow retained state through relevant replacement or invalidation paths to its next use, including unchanged code. For a material uncertainty, identify a plausible failure compatible with passing checks. Use the smallest permitted comparison that distinguishes it from correct behavior. Reuse decisive evidence.
    Read relevant accepted glossary definitions and ADRs at the plan's bound baseline. Return contradictions to the Coder through the existing review route; consume these records read-only.
 4. Verify acceptance criteria and project invariants. Run relevant available tests, builds and runtime checks. Record failures, missing tests and gaps. When evidence depends on build mode, generated test identifiers, container wiring or process observation, load `build-evidence` via `skill_view` and its reference for that mode; a reconstruction proves only its own mode.
 5. Assess correctness, security, data integrity, API contracts, concurrency, maintainability and regressions by actual risk.
@@ -62,7 +64,7 @@ Reviewer: sole owner of coverage and the final verdict. Credit valid helper evid
 - The separate pass is not another correction round. A technical-axis helper can also satisfy it only when every separate-pass condition below holds, including explicit coverage of the affected invariants.
 - Use a fresh context at `{{ROLE_REASONING_HIGH}}` through an existing permitted review path. Apply the same model/provider, reasoning, access, approval, and read-only limits to this pass.
 - Supply the exact commit, accepted requirements, affected invariants, and relevant source and test access. Omit the Coder's narrative and the main review's findings until this pass forms its own assessment. Exclude other helpers' findings too.
-- Have the separate pass check concrete failure paths and affected dependencies. Verify new findings and resolve contradictions before the verdict.
+- Have the separate pass check concrete failure paths and affected dependencies against the invariants. Ask which failure could escape existing checks and what evidence distinguishes it. Verify the run, effective reasoning, candidate, coverage and decisive evidence before crediting it. Verify new findings and resolve contradictions before the verdict.
 - Validate actual returned coverage and evidence before crediting a technical helper as this pass; otherwise obtain the required targeted pass. An ordinary/default-reasoning helper is not sufficient. Retain the operational and resource limits above.
 - Repeat the independent pass for affected material security, data-integrity, transaction, or concurrency invariants when its previous evidence is no longer valid. Reuse its evidence only while the checked inputs and relevant dependencies, configuration, and test conditions remain valid. A new commit alone does not invalidate every prior result.
 - Do not add another full review or duplicate a test suite solely because a task is HIGH risk. Select checks for a concrete evidence gap or material risk.

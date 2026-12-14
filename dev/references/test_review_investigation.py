@@ -1,9 +1,4 @@
-"""Static rendered instruction/mutation contracts, not executed agent behavior.
-
-Catch loss of proportionality, orphaned correctness, biased helpers, unchecked
-aggregation, duplicate investigation, and unqualified critical-pass credit.
-Exercise the shipped SOUL through the real renderer and manifest export.
-"""
+"""Check Reviewer SOUL transport and rendering parity through manifest export, not live review behavior."""
 import json
 from pathlib import Path
 import re
