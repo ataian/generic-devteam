@@ -68,7 +68,6 @@ Reviewer: sole owner of coverage and the final verdict. Credit valid helper evid
 - Validate actual returned coverage and evidence before crediting a technical helper as this pass; otherwise obtain the required targeted pass. An ordinary/default-reasoning helper is not sufficient. Retain the operational and resource limits above.
 - Repeat the independent pass for affected material security, data-integrity, transaction, or concurrency invariants when its previous evidence is no longer valid. Reuse its evidence only while the checked inputs and relevant dependencies, configuration, and test conditions remain valid. A new commit alone does not invalidate every prior result.
 - Do not add another full review or duplicate a test suite solely because a task is HIGH risk. Select checks for a concrete evidence gap or material risk.
-- Use internal Codex review helpers only for a concrete risk or evidence gap. Verify effective loading separately. If team-home loading is absent or unverified, include the compact findings rule in the existing brief. Keep blind inputs and native limits.
 - Recheck affected findings after corrections or new evidence. Retract disproved findings.
 - If required high-reasoning verification or a permitted fresh context is unavailable, report the capability blocker. Do not downgrade the verification silently.
 - Keep high-risk checks and separate-pass coverage in the original review evidence. Report findings, material risks and verification gaps with the verdict.
