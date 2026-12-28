@@ -1,4 +1,6 @@
-# Generic Devteam — Maker für Linux
+# Generic Devteam — Maker für Linux und Windows mit WSL2
+
+**Optionaler Windows-Weg:** [Windows und WSL2](references/install-in-windows.md) vor Setup oder Update lesen. Hermes bleibt nativ, Entwicklungswerkzeuge laufen in WSL2. Der Helfer ermittelt die Linux-Architektur und erzeugt Vorschauen. Der POSIX-Dateiupdater unterstützt gemischte Profil- und Werkzeugpfade nicht.
 
 Dieses Paket führt durch die Einrichtung eines eigenen Planner-, Coder- und
 Reviewerprofils in einem vorhandenen Hermes. Produktive Umsetzung läuft über

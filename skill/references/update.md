@@ -1,5 +1,7 @@
 # User-triggered team file updates
 
+On Windows, use the [mixed-home checks](install-in-windows.md#update-and-rollback) first. Do not initialize, migrate or apply POSIX state across Windows and WSL homes.
+
 ## Scope and boundaries
 
 - **Trigger:** The user asks to check and apply Maker changes to existing teams. Do not repeat setup, run a new setup or pipeline test card, or recreate a team.

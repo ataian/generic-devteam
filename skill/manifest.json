@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "9.1.1",
+  "version": "9.2.0",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
@@ -30,6 +30,7 @@
     "SKILL.md",
     "references/bind_recovery.py",
     "references/code-analysis.md",
+    "references/install-in-windows.md",
     "references/integrations.md",
     "references/kanban-block-triage-escalation.md",
     "references/main-agent-wrapper.md",
@@ -41,6 +42,7 @@
     "references/update_team.py",
     "references/upstream-sources.md",
     "references/verification.md",
+    "references/windows_wsl.py",
     "skills/brownfield-feature-planning/SKILL.md",
     "skills/brownfield-feature-planning/references/data-discovery.md",
     "skills/brownfield-feature-planning/references/kanban-phase-release.md",

@@ -1,10 +1,10 @@
 ---
 name: generic-devteam
 description: Set up or update a native Hermes project team.
-version: 9.1.1
+version: 9.2.0
 author: Max
 license: MIT
-platforms: [linux]
+platforms: [linux, windows]
 metadata:
   hermes:
     tags: [setup, devteam, profiles, kanban]
@@ -13,8 +13,10 @@ metadata:
 
 # Generic Devteam
 
-Setup recipe for an existing Linux Hermes installation: Planner, Coder/Team-Codex, independent Reviewer. No installer framework or second dispatcher.
+Setup recipe for an existing Hermes installation: Planner, Coder/Team-Codex, independent Reviewer. No installer framework or second dispatcher.
 Use English for development communication and artifacts. Preserve exact identifiers, quotations, errors, and deliberately localized product text.
+
+On native Windows, load [Windows with WSL2](references/install-in-windows.md) **before** setup or update. It adapts the Linux recipe, not the POSIX updater. Never claim a mixed-home baseline from a journal alone.
 
 ## Triggers and boundaries
 

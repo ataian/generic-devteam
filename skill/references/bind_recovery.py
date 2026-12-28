@@ -31,9 +31,9 @@ $live=@($p.Modules | ForEach-Object {
 } | Sort-Object -Unique)
 if ($live.Count -ne 1) { throw "Missing or ambiguous gateway venv" }
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-[Console]::Write("$($p.Id)|$($live[0])|$base|$payload\hermes-agent")
+[Console]::Write("$($p.Id):$($state.start_time)|$($live[0])|$base|$payload\hermes-agent")
 ') || exit 1
-export RECOVERY_PID="${resolved%%|*}"
+export RECOVERY_GATEWAY="${resolved%%|*}"
 rest=${resolved#*|}
 export RECOVERY_VENV="${rest%%|*}"
 rest=${rest#*|}

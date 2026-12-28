@@ -160,19 +160,23 @@ class BoundRecoveryTests(unittest.TestCase):
         gateway = runpy.run_path(str(ROOT / b.RUNTIME))['gateway']
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            state = dict(pid=123, kind='hermes-gateway', gateway_state='running', hermes_home=tmp)
+            state = dict(pid=123, start_time=100, kind='hermes-gateway', gateway_state='running', hermes_home=tmp)
             (home / 'gateway_state.json').write_text(json.dumps(state))
             generations = home / 'installs' / ('a' * 16) / 'environments'
             live = generations / ('b' * 32) / 'venv'
             selected = generations / ('c' * 32) / 'venv'
             live.mkdir(parents=True)
             selected.mkdir(parents=True)
-            evidence = dict(RECOVERY_PID='123', RECOVERY_VENV=live.as_posix())
+            evidence = dict(RECOVERY_GATEWAY='123:100', RECOVERY_VENV=live.as_posix())
             with patch.object(sys, 'platform', 'win32'), patch.dict(os.environ, evidence):
                 self.assertEqual(gateway(home, live), 123)
                 with self.assertRaises(SystemExit):
                     gateway(home, selected)
-                os.environ['RECOVERY_PID'] = '124'
+                (home / 'gateway_state.json').write_text(json.dumps(dict(state, start_time=101)))
+                with self.assertRaises(SystemExit):
+                    gateway(home, live)
+                (home / 'gateway_state.json').write_text(json.dumps(state))
+                os.environ['RECOVERY_GATEWAY'] = '124:100'
                 with self.assertRaises(SystemExit):
                     gateway(home, live)
 
@@ -190,7 +194,7 @@ class BoundRecoveryTests(unittest.TestCase):
         self.assertIn('$p.Modules', launcher)
         self.assertIn('Sort-Object -Unique', launcher)
         self.assertIn('$live.Count -ne 1', launcher)
-        self.assertIn('$($p.Id)|$($live[0])|$base|', launcher)
+        self.assertIn('$($p.Id):$($state.start_time)|$($live[0])|$base|', launcher)
         self.assertIn('export RECOVERY_VENV="${rest%%|*}"', launcher)
         self.assertNotIn('$1', launcher.split('-Command ', 1)[1].split(') || exit', 1)[0])
         subprocess.run(['/bin/sh', '-n'], input=launcher, text=True, check=True)

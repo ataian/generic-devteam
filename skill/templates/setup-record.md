@@ -1,6 +1,7 @@
 # Private setup record
 
 - Scope: authorized target setup only. Use `<actual planner home>/devteam/setup.md` outside project, Git and exports. Owner directory 0700, file 0600.
+- Windows: use private native ACLs for this journal. Record [WSL mapping and readbacks](../references/install-in-windows.md) separately from the five engine fields. Never synthesize a POSIX baseline.
 - Secrets: record credential locations and access-check status only. Never a secret value.
 - Authority: native profiles, board and service objects establish current state. This record grants no rollout or operation permission.
 

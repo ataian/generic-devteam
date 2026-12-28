@@ -5,6 +5,8 @@
 
 Use English for development communication and artifacts. Preserve exact identifiers, quotations, errors, and deliberately localized product text.
 
+For native Windows use [Windows with WSL2](install-in-windows.md) throughout. Its preview replaces POSIX writes for recovery; its platform transformation applies only to the specified target copies.
+
 ## 1. Inventory before changes
 
 1. **Native targets.** Resolve account, Hermes revision/distribution, terminal backend, profiles and actual homes. Check directories and registration. Treat any existing unmarked directory as a collision.

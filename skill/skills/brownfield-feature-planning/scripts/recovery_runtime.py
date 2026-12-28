@@ -16,7 +16,6 @@ def check(condition, message):
 
 
 def pm(home, source):
-    # pm.environments.install_key
     key = hashlib.sha256(str(source).encode()).hexdigest()[:16]
     install = home / 'installs' / key
     facts = json.loads((install / 'facts.json').read_bytes())
@@ -42,7 +41,7 @@ def gateway(home, venv):
         check(start == state['start_time'] and exe.parent == venv / 'bin' and
               (proc / 'exe').samefile(venv / 'bin/python'), 'wrong gateway')
     else:
-        check(sys.platform == 'win32' and str(pid) == os.environ.get('RECOVERY_PID') and
+        check(sys.platform == 'win32' and f"{pid}:{state['start_time']}" == os.getenv('RECOVERY_GATEWAY') and
               Path(os.environ['RECOVERY_VENV']) == venv, 'Store gateway changed')
     return pid
 
@@ -72,7 +71,7 @@ def main():
     check(Path(kb.__file__).samefile(source / 'hermes_cli/kanban_db.py') and
           kb.kanban_db_path(board).samefile(db), 'wrong module or board')
     if override:
-        # Check independently; preserve the delegation pin.
+        # Preserve the delegation pin.
         root = kb.kanban_home() if board == 'default' else kb.board_dir(board)
         check((root / 'kanban.db').samefile(db), 'wrong pinned board')
     check(pm(home, source) == venv and gateway(home, venv) == pid, 'dispatcher changed')
