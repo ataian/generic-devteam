@@ -45,15 +45,25 @@ class WindowsTests(unittest.TestCase):
         project = r'C:\Some Dir\$(example)'
         mount = '/mnt/c/Some Dir/$(example)'
         for machine, arch in [('aarch64', 'arm64'), ('x86_64', 'amd64')]:
-            with patch.object(w, 'query', side_effect=['1001', machine, mount, mount, project]) as q:
+            with patch.object(w, 'query', side_effect=['1001', machine, mount, mount, '41ed', project]) as q:
                 report = w.probe('Linux Test', 'operator', project, 'wsl.exe')
                 self.assertEqual(report['linux_arch'], arch)
                 self.assertEqual(report['linux_path'], mount)
                 self.assertIn(project, q.call_args_list[2].args)
                 self.assertEqual(q.call_args_list[0].args[0][1:5], ['-d', 'Linux Test', '-u', 'operator'])
-        for values in [['0'], ['1001', 'unknown'], ['1001', 'x86_64', mount, mount, r'D:\other']]:
+        for values in [['0'], ['1001', 'unknown'],
+                       ['1001', 'x86_64', mount, mount, '81a4', project],  # regular file
+                       ['1001', 'x86_64', mount, mount, '41ed', r'D:\other']]:
             with self.assertRaises(ValueError), patch.object(w, 'query', side_effect=values):
                 w.probe('Linux Test', 'operator', project, 'wsl.exe')
+
+    def test_probe_rejects_parent_segments_and_propagates_wsl_failure(self):
+        with patch.object(w, 'query', side_effect=subprocess.CalledProcessError(1, 'wsl.exe')) as q:
+            with self.assertRaises(ValueError):
+                w.probe('Linux', 'operator', r'C:\old\..\new', 'wsl.exe')
+            q.assert_not_called()
+            with self.assertRaises(subprocess.CalledProcessError):
+                w.probe('Linux', 'operator', r'C:\new', 'wsl.exe')
 
     def test_store_cli(self):
         home = r'C:\Team\Planner'

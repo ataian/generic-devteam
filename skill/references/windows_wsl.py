@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path, PureWindowsPath
 import re
+import stat
 import subprocess
 import sys
 
@@ -61,8 +62,10 @@ def probe(distro, user, project, wsl):
     if not arch:
         raise ValueError('Unsupported Linux architecture')
     mount = query(prefix, '/usr/bin/wslpath', '-u', str(path))
-    if not mount.startswith('/') or query(prefix, '/usr/bin/realpath', '-e', '--', mount + '/.') != mount:
+    if not mount.startswith('/') or query(prefix, '/usr/bin/realpath', '-e', '--', mount) != mount:
         raise ValueError('Expected existing canonical project directory')
+    if not stat.S_ISDIR(int(query(prefix, '/usr/bin/stat', '-Lc', '%f', '--', mount), 16)):
+        raise ValueError('Project path is not a directory')
     if PureWindowsPath(query(prefix, '/usr/bin/wslpath', '-w', mount)) != path:
         raise ValueError('Project path does not round-trip')
     return dict(distro=distro, user=user, uid=uid, linux_machine=machine, linux_arch=arch,
