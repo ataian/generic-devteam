@@ -1,6 +1,6 @@
 {
   "name": "generic-devteam",
-  "version": "9.1.0",
+  "version": "9.1.1",
   "recovery_launcher": "skills/brownfield-feature-planning/scripts/recover-triage",
   "stage": "setup-recipe",
   "settings": {
@@ -51,6 +51,7 @@
     "skills/brownfield-feature-planning/references/replacement-imports.md",
     "skills/brownfield-feature-planning/scripts/recover-triage",
     "skills/brownfield-feature-planning/scripts/recover_triage.py",
+    "skills/brownfield-feature-planning/scripts/recovery_runtime.py",
     "skills/build-evidence/SKILL.md",
     "skills/build-evidence/references/jfr-observer.md",
     "skills/build-evidence/references/portless-testcontainers.md",

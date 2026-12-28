@@ -24,7 +24,7 @@ Store all confirmed raw data in the single JSON block. Use [Setup](../references
 - Coder render paths: verified absolute `CODEX_BINARY` entrypoint, process home `CODEX_PROCESS_HOME`, config home `CODEX_HOME`. Use raw paths without shell quoting. Match process HOME to `confirmed_bindings.roles.team-codex.home`.
 - `confirmed_bindings.roles`: `planner`, `coder`, `reviewer` and `team-codex`, each with actual `id` and canonical `home`. Use actual process HOME for `team-codex`.
 - `confirmed_bindings.team_engine`: verified `context`, `endpoint`, `daemon_id`, `rootless` and `builder`; absent until live readback passes. Keep stable team key, operator, dedicated paths, linger, approval and pending/verified evidence in target/progress records. Record the separate absolute Docker context store from helper readback. Export only the five engine fields as persistent private JSON for the Planner and installer. Record the path and the two Maker-owned project note entries.
-- `confirmed_bindings.triage_recovery`: `python` from verified dispatcher interpreter, `script` from installed Planner skill, `db` from dispatcher resolution of confirmed board DB, `planner_profile` from confirmed technical Planner ID.
+- `confirmed_bindings.triage_recovery`: [runtime fields](../references/setup.md#bind-the-planner-recovery-invocation) from the active dispatcher (never pin a PM generation or Store version), `script` from installed Planner skill, `db` from dispatcher resolution of confirmed board DB, `planner_profile` from confirmed technical Planner ID.
 
 ```json
 {
@@ -51,7 +51,7 @@ Per target, record actual native identity or exact path, configuration source, p
 
 - Component pin evidence: per independent component, required manifest `source_revision` or inherited `source_component` and observed installed provenance. Compare full plugin/skill trees, hidden files, companions, six VoltAgent TOMLs and legal files. Record native registration and complete main/reference loading per assigned consumer. Unknown historical provenance stays unknown. A local backup cannot prove a pristine upstream baseline.
 - Runtime evidence: actual Codex/CBM/Graphify paths, versions, shared consumers and compatibility/reuse decisions, separate from asset pins. Approve first installs in upfront setup scope. Preserve existing/shared installations unless explicitly approved for concrete change. For updates, retain advance explicit approval of each concrete plugin/runtime/CLI change batch and shared PM effects. Keep Hermes/distribution skills native-managed and the Hindsight service untouched.
-- Recovery launcher: after copying the full skill tree, generate with `references/bind_recovery.py`. Task ID is the sole runtime argument. No runtime dependency on this record. Binding evidence proves neither operation authority nor semantic API behavior.
+- Recovery launcher: after copying the full skill tree, generate with `references/bind_recovery.py`. Use one task ID for recovery or `--check` for managed runtime verification. No runtime dependency on this record. Binding evidence proves neither operation authority nor semantic API behavior.
 - Recovery board/dispatcher readback, script bytes, launcher hash and mode 0700, deterministic output comparison and shell-quoted installed invocation path: pending.
 
 ## Progress and recovery

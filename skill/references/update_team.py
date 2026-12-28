@@ -23,7 +23,8 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 
 from render_text import ROLE_NAMES, render_role, role_fields
-from bind_recovery import SOURCE as RECOVERY_LAUNCHER, TRANSFORM as RECOVERY_TRANSFORM, render_launcher
+from bind_recovery import (SOURCE as RECOVERY_LAUNCHER, TRANSFORM as RECOVERY_TRANSFORM,
+                           PM_TRANSFORM, RUNTIME, check_delivery, render_launcher)
 
 LEGACY_COMMIT = '21cae6551c03b6ab84d004f41fc81c921e3e9837'
 LEGACY_VERSION = '1.0.0'
@@ -379,10 +380,16 @@ def desired(repo, commit, roles, values, souls_only=False, bindings=None):
                         if source == manifest.get('recovery_launcher'):
                             if source != RECOVERY_LAUNCHER or role != 'planner' or harness != 'hermes':
                                 raise ValueError('Unsupported recovery launcher mapping')
-                            content = render_launcher(content, (bindings or {}).get('triage_recovery'), roles)
-                            transform, mode = RECOVERY_TRANSFORM, 0o700
+                            recovery = (bindings or {}).get('triage_recovery')
+                            content = render_launcher(content, recovery, roles)
+                            transform = PM_TRANSFORM if 'runtime' in recovery else RECOVERY_TRANSFORM
+                            if transform == PM_TRANSFORM and (RUNTIME not in sources or RUNTIME not in manifest['files']):
+                                raise ValueError('Target lacks recovery runtime')
+                            mode = 0o700
                         result.append({'role': role, 'source': source, 'target': str(target),
                                        'transform': transform, 'content': content, 'mode': mode})
+    # Deploy the runtime before any launcher that depends on it.
+    result.sort(key=lambda entry: entry['transform'] == PM_TRANSFORM)
     targets = [entry['target'] for entry in result]
     if len(targets) != len(set(targets)):
         raise ValueError('Duplicate managed target')
@@ -467,6 +474,9 @@ def initialize(repo, home, team_id, roles=None, legacy=False, base_commit=None, 
         setup['confirmed_bindings'].pop('DEMO_PASSWORD', None)
     entries = desired(repo, commit, roles, setup['confirmed_values'], souls_only=legacy,
                       bindings=setup['confirmed_bindings'])
+    if base_commit is None and any(entry['source'] == RECOVERY_LAUNCHER and
+                                   entry['transform'] != 'copy-v1' for entry in entries):
+        check_delivery(setup['confirmed_bindings'])
     for entry in entries:
         actual = read(entry['target'])
         if actual is None or (not legacy and base_commit is None and actual != entry['content']):
@@ -519,7 +529,7 @@ def load_record(home):
         fields = ('role', 'source', 'target', 'transform', 'baseline', 'installed_hash')
         if not isinstance(entry, dict) or not all(isinstance(entry.get(key), str) for key in fields):
             raise ValueError('Invalid managed inventory entry')
-        if (entry['role'] not in record['roles'] or entry['transform'] not in ('render-role-v1', 'copy-v1', RECOVERY_TRANSFORM)
+        if (entry['role'] not in record['roles'] or entry['transform'] not in ('render-role-v1', 'copy-v1', RECOVERY_TRANSFORM, PM_TRANSFORM)
                 or not re.fullmatch(r'[0-9a-f]{64}', entry['baseline'])
                 or not re.fullmatch(r'[0-9a-f]{64}', entry['installed_hash'])):
             raise ValueError('Invalid managed inventory binding/hash')
@@ -897,6 +907,21 @@ def prepare(repo, home, ref='HEAD', *, absorb=(), persist=True):
         if setup.get('roles') != old['roles']:
             raise ValueError('Maker setup roles differ from recorded team')
         bindings['triage_recovery'] = setup.get('triage_recovery')
+    if (not old['legacy_skills_unknown'] and new_manifest.get('recovery_launcher')
+            and RUNTIME in new_manifest.get('files', [])):
+        previous = bindings.get('triage_recovery')
+        if isinstance(previous, dict) and 'python' in previous and read(state / 'setup.md') is not None:
+            setup = setup_data(state)['confirmed_bindings']
+            candidate = setup.get('triage_recovery')
+            if isinstance(candidate, dict) and 'runtime' in candidate:
+                if setup.get('roles') != old['roles'] or any(candidate.get(key) != previous[key]
+                        for key in ('script', 'db', 'planner_profile')):
+                    raise ValueError('Recovery identity differs from recorded team')
+                target = str(Path(home) / RECOVERY_LAUNCHER)
+                if target not in expected or read(target) != expected[target]['content']:
+                    raise ValueError('Changed recovery launcher: reconcile before migration')
+                bindings['triage_recovery'] = candidate
+        check_delivery(bindings)
     values = dict(old['confirmed_values'])
     needed = declared_role_fields(repo, commit)
     if 'DEMO_PASSWORD' not in needed:

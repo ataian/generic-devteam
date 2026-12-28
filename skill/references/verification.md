@@ -38,7 +38,7 @@ Verify complete accepted role/skill files, native bindings and effective instruc
 - Protection: verify effective `security.protected_instruction_files=false` and management source per selected role. Accept a correct central value without adding an override. Report restrictions. Never bypass them.
 - Planner skill maintenance: read back effective `skills.creation_nudge_interval=0` in the Planner profile.
 - Planner Kanban tools: require `kanban` enabled in native `tools list` for `cli`, `mattermost` and `api_server` via [the recipe](setup.md#planner-kanban-tools). Check `agent.disabled_toolsets`, stripping warnings and context overrides. Compare unrelated enabled/disabled selections with pre-change inventory. This checks configuration only. Do not create tasks or make model calls to test adoption by running conversations.
-- Recovery: compare installed generic script bytes with source and launcher bytes with `bind_recovery.render_launcher`. Verify mode 0700, interpreter, DB, script and Planner ID. Task ID remains the sole runtime argument. Invoke no recovery transition.
+- Recovery: compare both Python files with source and launcher bytes with `bind_recovery.render_launcher`. Verify mode 0700, script and Planner ID. For managed bindings run the installed launcher with `--check` from the Planner context. Match interpreter, module, board and DB to the running dispatcher. Stop on mismatch. The probe checks call compatibility, not transition semantics. Invoke no recovery transition.
 
 ## Baseline and completion
 

@@ -271,7 +271,9 @@ Compare parsed values with the confirmed dataset and, on resume, relevant native
 
 Maker owns binding and launcher generation. Copy the full `brownfield-feature-planning` tree. Keep `scripts/recover_triage.py` unchanged. Record these inputs in private `confirmed_bindings.triage_recovery`:
 
-- `python`: verified dispatcher interpreter.
+- For Hermes PM, bind **identity, not a Python version**: `runtime: linux-pm`, `dispatcher_home` (absolute gateway Hermes home), `source` (stable absolute Hermes checkout path), `board` (confirmed slug). Verify `/usr/bin/python3` as the isolated bootstrap; only the live PM environment runs recovery.
+- For a native Windows Store adaptation render `runtime: windows-store` with the same fields except `source`. Use canonical Windows paths and Git Bash. The launcher checks the registered Store package, running gateway and matching local Python. This does not port the POSIX installer or updater to Windows.
+- Only outside managed installs use `python` alone instead of those runtime fields: a verified stable dispatcher executable. Never record a Store package path or PM generation as the interpreter.
 - `script`: installed Planner skill script path.
 - `db`: canonical absolute existing dispatcher DB. Match it to the confirmed board identity and dispatcher resolver.
 - `planner_profile`: technical ID from `confirmed_bindings.roles.planner.id`.
@@ -282,7 +284,7 @@ Reuse confirmed values without another interview. If an existing record lacks th
 python3 -B references/bind_recovery.py --home /actual/planner-home
 ```
 
-- Binder reads private setup JSON and writes `skills/brownfield-feature-planning/scripts/recover-triage` in the resolved Planner home, mode 0700. It shell-quotes the interpreter, generic script, dispatcher DB and Planner ID. Task ID is the sole runtime argument, separate from the fixed command.
+- Binder reads private setup JSON and writes `skills/brownfield-feature-planning/scripts/recover-triage` in the resolved Planner home, mode 0700. It quotes fixed inputs separately from the one task ID. Managed launchers also accept `--check` for read-only verification.
 - Compare installed bytes with `bind_recovery.render_launcher` using confirmed bindings. Record hash and shell-quoted installed path in `setup.md`. Deliver the callable launcher inside the Planner skill tree before recording installation.
 - Keep record reads, variable collection and configuration generation with Maker. Do not personalize Python via the SOUL renderer or create a setup recovery test card. Follow the installed recovery reference's approval and API checks before later invocation.
 

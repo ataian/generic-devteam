@@ -497,6 +497,44 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual((self.state / 'installation.json').read_bytes(), marker)
         self.assertFalse((self.state / 'runs').exists())
 
+    def confirm_pm(self, **changes):
+        setup = u.setup_data(self.state)
+        recovery = setup['confirmed_bindings']['triage_recovery']
+        recovery.pop('python', None)
+        recovery.update(runtime='linux-pm', board='sample', dispatcher_home=str(self.root),
+                        source=str(self.root / 'checkout'))
+        recovery.update(changes)
+        (self.state / 'setup.md').write_text('```json\n' + json.dumps(setup) + '\n```\n')
+
+    def test_pm_migration(self):
+        self.initialize()
+        self.confirm_pm()
+        target = self.home / u.RECOVERY_LAUNCHER
+        original = target.read_bytes()
+        plan = self.proposal()
+        self.assertEqual(target.read_bytes(), original)
+        result = u.apply(self.home, plan, decision='proceed', review='Checked recovery migration')
+        self.assertEqual(result['status'], 'applied')
+        self.assertIn('recovery_runtime.py', target.read_text())
+        self.assertNotIn('/synthetic/python', target.read_text())
+        (self.state / 'setup.md').rename(self.state / 'audit-only.md')
+        next_plan = json.loads(self.proposal().read_text())
+        entry = next(item for item in next_plan['entries'] if item['target'] == str(target))
+        self.assertEqual(entry['transform'], 'bound-recovery-v2')
+        self.assertEqual(entry['before_hash'], entry['baseline'])
+        u.rollback(self.home, Path(result['run']), decision='proceed')
+        self.assertEqual(target.read_bytes(), original)
+
+    def test_pm_invalid_migration(self):
+        self.initialize()
+        self.confirm_pm(db='/different.db')
+        with self.assertRaisesRegex(ValueError, 'Recovery identity'):
+            self.proposal()
+        self.confirm_pm(db=self.bindings['triage_recovery']['db'])
+        (self.home / u.RECOVERY_LAUNCHER).write_text('local adapter')
+        with self.assertRaisesRegex(ValueError, 'Changed recovery launcher'):
+            self.proposal()
+
     def test_bound_launcher_is_regenerated_and_binding_survives_updates(self):
         source = 'skills/brownfield-feature-planning/scripts/recover-triage'
         target = self.home / source
