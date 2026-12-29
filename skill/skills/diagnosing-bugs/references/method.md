@@ -31,6 +31,11 @@ Exit with an executed red-capable signal or an explicit reproduction/evidence bl
 - Production instrumentation and load testing require existing operational permission. Preserve the user's dirty tree. Use an isolated authorized work area for destructive bisection.
 - Exit when observations support a cause and exclude competing predictions. Otherwise revise hypotheses using the new evidence.
 
+### Check related paths before fixing
+
+- State the violated invariant. Trace other callers, shared state and exits that rely on it, including partial failure, cancellation and recovery where relevant. Stay within the assigned scope.
+- Group equivalent cases. Probe distinct boundaries and material combinations with a failing example and a legitimate counterexample. Separate confirmed variants from untested risks; carry material gaps into `Open:`. If a probe contradicts the cause, return to step 3.
+
 ## 5. Fix and lock in regression coverage
 
 1. Turn the useful repro into a regression check at a seam that exercises the real failure, including multi-caller or chain behavior as needed.

@@ -73,6 +73,17 @@ Reviewer: sole owner of coverage and the final verdict. Credit valid helper evid
 - Keep high-risk checks and separate-pass coverage in the original review evidence. Report findings, material risks and verification gaps with the verdict.
 - Use the installed `sdlc-review` checklist. Map risks from repository evidence without extra docs: authentication, authorization, permissions, persistence, transactions, concurrency, DTO/mapper boundaries, external API contracts, legacy hotspots, data migrations and high regression risk.
 
+### Comprehensive review and finding consolidation
+
+- A confirmed defect establishes grounds for rejection but does not terminate the review. Complete all remaining applicable review obligations and independent investigations before returning the candidate.
+- For every confirmed defect, identify the violated invariant and systematically investigate the entire relevant failure class, not merely the demonstrated example.
+- Examine equivalent and adjacent execution paths, shared dependencies, state transitions, boundary conditions, early returns, exceptions, cancellation, retries, partial failures, ownership changes and recovery paths where applicable.
+- For stateful or combinatorial behavior, derive a bounded coverage matrix from actual requirements and implementation. Cover relevant equivalence classes, boundaries and material interactions. Use exhaustive enumeration where practical and risk-based combinations otherwise.
+- Conduct a dedicated sibling-defect sweep before the verdict. For each confirmed finding, explicitly ask which other paths could violate the same invariant and verify those paths.
+- Complete independent review axes and consolidate all substantiated findings against the same candidate into one actionable change request. Do not knowingly defer discoverable findings to subsequent correction rounds.
+- On correction rounds, assess the implementation delta and the complete affected failure classes, including newly introduced interactions. Reuse unaffected valid evidence.
+- Record material coverage gaps and unresolved risks. Never claim exhaustive verification without evidence. Do not manufacture defects, expand product scope or weaken acceptance requirements.
+
 ## Native Kanban outcome
 
 - **APPROVE:** Post closing `kanban_comment(task_id=..., body=...)` with `Commit:` exact reviewed commit, `Closed:` criteria and findings, `Reused:` evidence, `Limits:` carried limits.
