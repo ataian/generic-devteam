@@ -21,6 +21,13 @@ class ReviewInvestigationTests(unittest.TestCase):
         values.update(ROLE_REASONING_DEFAULT="low", ROLE_REASONING_HIGH="medium")
         return render_role(template, values, "reviewer")
 
+    def test_reviewer_consolidates_failure_classes_before_return(self):
+        review = self.rendered()
+        for rule in ("does not terminate the review", "bounded coverage matrix",
+                     "sibling-defect sweep before the verdict", "one actionable change request",
+                     "complete affected failure classes", "material coverage gaps"):
+            self.assertIn(rule, review)
+
     def test_manifest_export_preserves_reviewer_soul_without_new_skill(self):
         manifest = json.loads((ROOT / "manifest.json").read_text())
         self.assertNotIn("code-review", manifest["own_skills"])

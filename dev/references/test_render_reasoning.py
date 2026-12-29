@@ -25,6 +25,17 @@ REASONING_FIELDS = {
 class CacPortabilityTests(unittest.TestCase):
     """The exported package owns both authoring and native Codex texts."""
 
+    def test_self_check_and_handoff_stay_with_their_owners(self):
+        codex = (ROOT / "templates/team-codex-AGENTS.md").read_text()
+        coder = (ROOT / "templates/roles/coder.SOUL.md.template").read_text()
+        method = (ROOT / "skills/diagnosing-bugs/references/method.md").read_text()
+        self.assertIn("final sibling-defect sweep", codex)
+        self.assertIn("retries and resumed sessions", codex)
+        self.assertIn("resume the existing Codex session for completion", coder)
+        self.assertIn("Do not independently inspect source, repeat tests", coder)
+        self.assertLess(method.index("Check related paths before fixing"),
+                        method.index("## 5. Fix"))
+
     def check_source_contract(self, root):
         manifest = json.loads((root / "manifest.json").read_text())
         for legacy in ("tas", "caveman", "caveman-review"):
